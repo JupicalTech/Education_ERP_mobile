@@ -487,7 +487,9 @@ class _StudentAdmissionScreenState
                   notifier.updatePayload((p) => p.copyWith(dateOfBirth: date)),
             ),
             DropdownButtonFormField<String>(
-              initialValue: payload.gender,
+              initialValue: _genders.contains(payload.gender)
+                  ? payload.gender
+                  : null,
               decoration: const InputDecoration(labelText: 'Gender'),
               items: _genders
                   .map((g) => DropdownMenuItem(value: g, child: Text(g)))
@@ -496,7 +498,9 @@ class _StudentAdmissionScreenState
                   notifier.updatePayload((p) => p.copyWith(gender: v)),
             ),
             DropdownButtonFormField<String>(
-              initialValue: payload.bloodGroup,
+              initialValue: _bloodGroups.contains(payload.bloodGroup)
+                  ? payload.bloodGroup
+                  : null,
               decoration: const InputDecoration(labelText: 'Blood Group'),
               items: _bloodGroups
                   .map((b) => DropdownMenuItem(value: b, child: Text(b)))
@@ -578,11 +582,14 @@ class _StudentAdmissionScreenState
               notifier.updatePayload((p) => p.copyWith(grNumber: v)),
         ),
         DropdownButtonFormField<String>(
-          initialValue: payload.academicYear,
+          initialValue: payload.academicYear.trim().isNotEmpty
+              ? payload.academicYear
+              : null,
           decoration: const InputDecoration(labelText: 'Academic Year'),
-          items: _academicYears
-              .map((y) => DropdownMenuItem(value: y, child: Text(y)))
-              .toList(),
+          items: {
+            ..._academicYears,
+            if (payload.academicYear.trim().isNotEmpty) payload.academicYear,
+          }.map((y) => DropdownMenuItem(value: y, child: Text(y))).toList(),
           onChanged: (v) {
             if (v != null) {
               notifier.updatePayload((p) => p.copyWith(academicYear: v));
@@ -590,20 +597,28 @@ class _StudentAdmissionScreenState
           },
         ),
         DropdownButtonFormField<String>(
-          initialValue: payload.className,
+          initialValue: (payload.className?.trim().isNotEmpty ?? false)
+              ? payload.className
+              : null,
           decoration: const InputDecoration(labelText: 'Class'),
-          items: _classes
-              .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-              .toList(),
+          items: {
+            ..._classes,
+            if (payload.className?.trim().isNotEmpty ?? false)
+              payload.className!,
+          }.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
           onChanged: (v) =>
               notifier.updatePayload((p) => p.copyWith(className: v)),
         ),
         DropdownButtonFormField<String>(
-          initialValue: payload.sectionName,
+          initialValue: (payload.sectionName?.trim().isNotEmpty ?? false)
+              ? payload.sectionName
+              : null,
           decoration: const InputDecoration(labelText: 'Section'),
-          items: _sections
-              .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-              .toList(),
+          items: {
+            ..._sections,
+            if (payload.sectionName?.trim().isNotEmpty ?? false)
+              payload.sectionName!,
+          }.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
           onChanged: (v) =>
               notifier.updatePayload((p) => p.copyWith(sectionName: v)),
         ),

@@ -10,7 +10,9 @@ import '../attendance/presentation/attendance_reports_view.dart';
 import '../attendance/providers/attendance_providers.dart';
 import '../auth/providers/auth_providers.dart';
 import '../classes/presentation/classes_view.dart';
+import '../fees/data/indian_currency.dart';
 import '../fees/presentation/fees_dues_view.dart';
+import '../fees/providers/fees_providers.dart';
 import '../students/presentation/students_list_view.dart';
 import '../subjects/presentation/subjects_view.dart';
 import '../teachers/presentation/teachers_list_view.dart';
@@ -103,6 +105,17 @@ class _OverviewTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(currentProfileProvider).value;
     final attStats = ref.watch(attendanceDashboardStatsProvider).value;
+    final feeStats = ref.watch(feesDashboardStatsProvider).value;
+    final feesMonthLabel =
+        feeStats != null ? formatInr(feeStats.collectedThisMonth) : data.feesCollected;
+    final feesTodaySub = feeStats != null
+        ? 'Today: ${formatInr(feeStats.collectedToday)}'
+        : 'This month';
+    final pendingDuesLabel =
+        feeStats != null ? formatInr(feeStats.totalPending) : data.pendingDues;
+    final overdueSub = feeStats != null
+        ? '${feeStats.overdueCount} overdue student(s)'
+        : 'Requires follow-up';
     final todayAttLabel = attStats != null && attStats.totalMarked > 0
         ? '${attStats.attendancePercent.toStringAsFixed(0)}%'
         : '0%';
@@ -152,16 +165,16 @@ class _OverviewTab extends ConsumerWidget {
               ),
               StatCard(
                 icon: Icons.payments_outlined,
-                value: data.feesCollected,
+                value: feesMonthLabel,
                 label: 'Fees Collected',
-                subtitle: 'This month',
+                subtitle: feesTodaySub,
                 tone: StatTone.accent,
               ),
               StatCard(
                 icon: Icons.pending_actions_outlined,
-                value: data.pendingDues,
+                value: pendingDuesLabel,
                 label: 'Pending Dues',
-                subtitle: 'Requires follow-up',
+                subtitle: overdueSub,
                 tone: StatTone.warning,
               ),
             ];

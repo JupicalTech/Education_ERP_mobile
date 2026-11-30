@@ -3,17 +3,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/widgets.dart';
+import '../fees/data/indian_currency.dart';
 import '../fees/presentation/fees_dues_view.dart';
-import 'providers/home_providers.dart';
+import '../fees/presentation/receipt_detail_screen.dart';
+import '../fees/presentation/receipts_list_view.dart';
+import '../fees/providers/fees_providers.dart';
 
 class FeeClerkHome extends ConsumerWidget {
   const FeeClerkHome({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final data = ref.watch(feeClerkDashboardProvider);
+    final stats = ref.watch(feesDashboardStatsProvider).value;
+    final recent = ref.watch(receiptsListProvider).value ?? const [];
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
+
+    final todayLabel = stats != null ? formatInr(stats.collectedToday) : '₹0';
+    final monthLabel =
+        stats != null ? '${formatInr(stats.collectedThisMonth)} this month' : null;
+    final pendingLabel = stats != null ? formatInr(stats.totalPending) : '₹0';
+    final overdueSub =
+        stats != null ? '${stats.overdueCount} overdue student(s)' : null;
+    final receiptsToday = stats != null ? '${stats.receiptsToday}' : '0';
 
     return ResponsiveScaffold(
       title: 'Fee Desk',
@@ -53,8 +65,9 @@ class FeeClerkHome extends ConsumerWidget {
                       width: width,
                       child: StatCard(
                         icon: Icons.payments_outlined,
-                        value: data.todayCollection,
+                        value: todayLabel,
                         label: "Today's Collection",
+                        subtitle: monthLabel,
                         tone: StatTone.success,
                       ),
                     ),
@@ -62,8 +75,9 @@ class FeeClerkHome extends ConsumerWidget {
                       width: width,
                       child: StatCard(
                         icon: Icons.pending_actions_outlined,
-                        value: data.pendingDues,
+                        value: pendingLabel,
                         label: 'Pending Dues',
+                        subtitle: overdueSub,
                         tone: StatTone.warning,
                       ),
                     ),
@@ -71,7 +85,7 @@ class FeeClerkHome extends ConsumerWidget {
                       width: width,
                       child: StatCard(
                         icon: Icons.receipt_outlined,
-                        value: data.receiptsToday,
+                        value: receiptsToday,
                         label: 'Receipts Today',
                         tone: StatTone.primary,
                       ),
@@ -88,48 +102,56 @@ class FeeClerkHome extends ConsumerWidget {
               onPressed: () => showCollectFeeSheet(context, ref),
             ),
             const SizedBox(height: AppSpacing.xl),
-            const SectionHeader(title: 'Recent Activity'),
+            const SectionHeader(title: 'Recent Receipts'),
             const SizedBox(height: AppSpacing.sm),
-            AppCard(
-              padding: EdgeInsets.zero,
-              child: ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: data.recentReceipts.length,
-                separatorBuilder: (_, _) => const Divider(),
-                itemBuilder: (context, index) {
-                  final item = data.recentReceipts[index];
-                  return ListTile(
-                    title: Text(item.studentName, style: textTheme.titleSmall),
-                    subtitle: Text(
-                      '${item.receiptNo} • ${item.classLabel} • ${item.mode}',
-                    ),
-                    trailing: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          item.amount,
-                          style: textTheme.titleSmall?.copyWith(
-                            color: colorScheme.onSurface,
-                          ),
+            if (recent.isEmpty)
+              const AppCard(child: Text('No fee receipts collected yet.'))
+            else
+              AppCard(
+                padding: EdgeInsets.zero,
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: recent.take(8).length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final item = recent[index];
+                    return ListTile(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              ReceiptDetailScreen(paymentId: item.id),
                         ),
-                        const SizedBox(height: AppSpacing.xs),
-                        StatusChip(status: item.status),
-                      ],
-                    ),
-                  );
-                },
+                      ),
+                      title: Text(item.studentName, style: textTheme.titleSmall),
+                      subtitle: Text(
+                        '${item.receiptNo} • ${item.mode.label}',
+                      ),
+                      trailing: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            formatInr(item.totalAmount),
+                            style: textTheme.titleSmall?.copyWith(
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          StatusChip(
+                            status: item.status.chipType,
+                            label: item.status.label,
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
           ],
         ),
         const FeesDuesView(),
-        const EmptyState(
-          icon: Icons.receipt_long_outlined,
-          title: 'All Receipts',
-          subtitle: 'Searchable receipt ledger will appear here.',
-        ),
+        const ReceiptsListView(),
       ],
     );
   }

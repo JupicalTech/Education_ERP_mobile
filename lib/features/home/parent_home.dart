@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/widgets.dart';
 import '../attendance/presentation/my_attendance_view.dart';
+import '../fees/presentation/my_fees_view.dart';
 import 'providers/home_providers.dart';
 
 class ParentHome extends ConsumerWidget {
@@ -169,11 +170,7 @@ class ParentHome extends ConsumerWidget {
           ],
         ),
         const MyAttendanceView(isParent: true),
-        const EmptyState(
-          icon: Icons.receipt_long_outlined,
-          title: 'Fee Invoices & Receipts',
-          subtitle: 'Online fee payments and PDF receipts will appear here.',
-        ),
+        const MyFeesView(isParent: true),
       ],
     );
   }

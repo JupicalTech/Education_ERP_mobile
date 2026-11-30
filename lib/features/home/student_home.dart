@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/widgets.dart';
 import '../attendance/presentation/my_attendance_view.dart';
+import '../fees/presentation/my_fees_view.dart';
 
 class StudentHome extends StatelessWidget {
   const StudentHome({super.key});
@@ -76,11 +77,7 @@ class StudentHome extends StatelessWidget {
           ],
         ),
         const MyAttendanceView(isParent: false),
-        const EmptyState(
-          icon: Icons.receipt_long_outlined,
-          title: 'My Fees',
-          subtitle: 'Fee invoices and receipts will appear here.',
-        ),
+        const MyFeesView(isParent: false),
       ],
     );
   }

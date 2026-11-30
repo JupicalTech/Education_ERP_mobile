@@ -1,68 +1,92 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/widgets/status_chip.dart';
+import '../../../core/network/supabase_client.dart';
 import '../data/fee_model.dart';
+import '../data/fees_repository.dart';
 
-class FeesNotifier extends Notifier<List<StudentFeeDue>> {
+final feesRepositoryProvider = Provider<FeesRepository>(
+  (ref) => SupabaseFeesRepository(ref.watch(supabaseProvider)),
+);
+
+final feesDashboardStatsProvider = FutureProvider<FeesDashboardStats>((ref) {
+  return ref.watch(feesRepositoryProvider).fetchDashboardStats();
+});
+
+final schoolSettingsProvider = FutureProvider<SchoolSettings>((ref) {
+  return ref.watch(feesRepositoryProvider).fetchSchoolSettings();
+});
+
+final feeHeadsProvider = FutureProvider<List<FeeHead>>((ref) {
+  return ref.watch(feesRepositoryProvider).fetchFeeHeads();
+});
+
+final transportRoutesProvider = FutureProvider<List<TransportRoute>>((ref) {
+  return ref.watch(feesRepositoryProvider).fetchTransportRoutes();
+});
+
+final dueListFilterProvider =
+    NotifierProvider<_DueListFilterNotifier, ({String? classId, bool overdueOnly})>(
+      _DueListFilterNotifier.new,
+    );
+
+class _DueListFilterNotifier
+    extends Notifier<({String? classId, bool overdueOnly})> {
   @override
-  List<StudentFeeDue> build() => const [
-    StudentFeeDue(
-      id: 'fee-1',
-      studentName: 'Aarav Sharma',
-      classSection: 'Class 6-A',
-      feeHead: 'Term 2 Tuition',
-      dueAmount: 8500,
-      dueDate: '30 Nov 2026',
-      status: StatusType.pending,
-    ),
-    StudentFeeDue(
-      id: 'fee-2',
-      studentName: 'Meera Nair',
-      classSection: 'Class 8-A',
-      feeHead: 'Tuition + Lab Fee',
-      dueAmount: 4500,
-      dueDate: '25 Nov 2026',
-      status: StatusType.partial,
-    ),
-    StudentFeeDue(
-      id: 'fee-3',
-      studentName: 'Kabir Patel',
-      classSection: 'Class 8-A',
-      feeHead: 'Term 1 Tuition',
-      dueAmount: 14200,
-      dueDate: '10 Nov 2026',
-      status: StatusType.overdue,
-    ),
-    StudentFeeDue(
-      id: 'fee-4',
-      studentName: 'Rohan Verma',
-      classSection: 'Class 9-A',
-      feeHead: 'Term 2 Tuition',
-      dueAmount: 0,
-      dueDate: 'Paid',
-      status: StatusType.paid,
-    ),
-  ];
+  ({String? classId, bool overdueOnly}) build() =>
+      (classId: null, overdueOnly: false);
 
-  void recordPayment({
-    required String feeId,
-    required int amountPaid,
-  }) {
-    state = [
-      for (final item in state)
-        if (item.id == feeId)
-          item.copyWith(
-            dueAmount: (item.dueAmount - amountPaid).clamp(0, item.dueAmount),
-            status: (item.dueAmount - amountPaid) <= 0
-                ? StatusType.paid
-                : StatusType.partial,
-          )
-        else
-          item,
-    ];
-  }
+  void setClass(String? classId) =>
+      state = (classId: classId, overdueOnly: state.overdueOnly);
+
+  void setOverdueOnly(bool overdueOnly) =>
+      state = (classId: state.classId, overdueOnly: overdueOnly);
 }
 
-final feesDuesProvider = NotifierProvider<FeesNotifier, List<StudentFeeDue>>(
-  FeesNotifier.new,
-);
+final dueListProvider = FutureProvider<List<DueListItem>>((ref) {
+  final filter = ref.watch(dueListFilterProvider);
+  return ref.watch(feesRepositoryProvider).fetchDueList(
+        classId: filter.classId,
+        overdueOnly: filter.overdueOnly,
+      );
+});
+
+final receiptsSearchProvider =
+    NotifierProvider<_ReceiptsSearchNotifier, String>(
+      _ReceiptsSearchNotifier.new,
+    );
+
+class _ReceiptsSearchNotifier extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void setQuery(String q) => state = q;
+}
+
+final receiptsListProvider = FutureProvider<List<PaymentListItem>>((ref) {
+  final q = ref.watch(receiptsSearchProvider);
+  return ref.watch(feesRepositoryProvider).fetchPayments(search: q);
+});
+
+final concessionsListProvider = FutureProvider<List<ConcessionItem>>((ref) {
+  return ref.watch(feesRepositoryProvider).fetchConcessions();
+});
+
+final myLinkedFeeStudentsProvider =
+    FutureProvider<List<FeeStudentSearchResult>>((ref) {
+  return ref.watch(feesRepositoryProvider).fetchMyLinkedStudents();
+});
+
+final studentFeeSummaryProvider =
+    FutureProvider.family<StudentFeeSummary, String>((ref, studentId) {
+  return ref.watch(feesRepositoryProvider).fetchStudentFeeSummary(studentId);
+});
+
+final studentFeeLedgerProvider =
+    FutureProvider.family<List<StudentFeeLedgerItem>, String>((ref, studentId) {
+  return ref.watch(feesRepositoryProvider).fetchStudentFeeLedger(studentId);
+});
+
+final studentReceiptsProvider =
+    FutureProvider.family<List<PaymentListItem>, String>((ref, studentId) {
+  return ref.watch(feesRepositoryProvider).fetchPayments(studentId: studentId);
+});

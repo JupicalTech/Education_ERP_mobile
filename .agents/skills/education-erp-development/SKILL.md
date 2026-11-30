@@ -89,6 +89,14 @@ Adds daily attendance, leave requests, absence notifications, and reporting RPCs
 ### Migration 8: `supabase/migrations/0008_indexes.sql`
 * Adds non-duplicate performance indexes for attendance aggregation, approved leave date-range lookups, pending leave queues, notification deduplication, `sections(class_teacher_id)`, `student_enrollments(academic_year_id, section_id)`, and `guardians(profile_id)`.
 
+### Migration 9: `supabase/migrations/0009_fees_schema.sql`
+* **Enums**: `fee_frequency`, `fee_status`, `payment_mode`, `payment_status`, `concession_type`, `concession_value_type`, `concession_status`, `late_fine_type`.
+* **Tables**: `school_settings` (single-row school & late fine config), `fee_heads` (seeded with Tuition, Admission, Annual, Transport, Exam, Lab, Activity, Caution Deposit), `fee_structures`, `fee_structure_items`, `transport_routes`, `student_transport`, `student_fees`, `concessions`, `payments` (with nullable Razorpay gateway columns), `payment_items`, and `receipt_counters`.
+* **RLS**: `super_admin` / `principal` full access; `fee_clerk` can manage setup/transport/fees, request concessions, and read payments (cannot approve concessions, cancel payments, or edit `school_settings`); `teacher` has zero access; `parent` / `student` have read-only access to their own `student_fees`, `payments`, and `payment_items` via `get_my_student_ids()`. Direct client `UPDATE`/`DELETE` on `payments` is blocked.
+
+### Migration 10: `supabase/migrations/0010_fees_rpcs.sql`
+* **RPCs**: `save_fee_structure`, `generate_student_fees` (plus `generate_section_fees`, `generate_class_fees`, and `AFTER INSERT` trigger on `student_enrollments`), `request_concession`, `review_concession` (`principal` / `super_admin` only), `calc_late_fine`, `collect_fee_payment` (row-locked `RC/<year>/NNNNNN` counter + parent notification), `cancel_payment` (`principal` / `super_admin` only), `get_student_fee_summary`, `get_student_fee_ledger`, `get_receipt`, `get_due_list`, `get_daily_collection`, `get_collection_report`, `get_fees_dashboard_stats`, and `send_due_reminders`.
+
 ---
 
 ## 4. Row-Level Security (RLS) Blueprint
@@ -152,8 +160,10 @@ lib/
    6. `supabase/migrations/0006_attendance.sql`
    7. `supabase/migrations/0007_rls_fixes.sql`
    8. `supabase/migrations/0008_indexes.sql`
+   9. `supabase/migrations/0009_fees_schema.sql`
+   10. `supabase/migrations/0010_fees_rpcs.sql`
 2. Deploy the Edge Function: `supabase/functions/create-teacher-account/index.ts` (required for creating teacher Auth accounts).
-3. *(Optional)* Run `supabase/tests/rls_checks.sql` in the SQL Editor to verify RLS and RPC access rules across all roles (runs inside a transaction and rolls back).
+3. *(Optional)* Run `supabase/tests/rls_checks.sql` and `supabase/tests/fees_checks.sql` in the SQL Editor to verify RLS and RPC access rules across all roles (each runs inside a transaction and rolls back).
 3. **Create your first login user** (no seed/demo data required):
    - Create an Auth user in **Authentication → Users** (with Auto Confirm enabled) and copy their UID.
    - Insert their `profiles` row:
@@ -184,10 +194,10 @@ lib/
   * **Students** (`lib/features/students/providers/students_providers.dart` → `SupabaseStudentsRepository`, including `create_student_admission` & `update_student_admission` RPCs)
   * **Teachers** (`lib/features/teachers/providers/teachers_providers.dart` → `SupabaseTeachersRepository`, including `create_teacher`, `update_teacher`, & `set_teacher_active` RPCs)
   * **Attendance** (`lib/features/attendance/providers/attendance_providers.dart` → `SupabaseAttendanceRepository`: section roll-call, leave requests & approvals, parent/student views, principal reports, and home attendance stats)
+  * **Fees** (`lib/features/fees/providers/fees_providers.dart` → `SupabaseFeesRepository`: fee setup, transport routes, fee generation, collection, PDF receipts, due list & reminders, concessions, daily/head-wise reports, school/fine settings, parent/student fee ledger, and Principal/Fee Clerk dashboard stats)
 * **Still using Stub / Dummy Data**:
-  * **Fees** (`features/fees/`)
   * **Admissions** (`features/admissions/`)
-  * **Home Dashboard (non-attendance stats)** (`features/home/`)
+  * **Home Dashboard (non-attendance/non-fee stats)** (`features/home/`)
   * **Notices**
 
 ### Cleanup Pass Done (Pre-Fees)
@@ -195,8 +205,8 @@ lib/
 * **Indexes**: Added complementary attendance, leave, notification, and RLS lookup indexes in `supabase/migrations/0008_indexes.sql` without duplicating `0006` indexes.
 
 ### Next Steps
-1. Wire **Fees** (add fee tables + payment RPC, then wire `SupabaseFeesRepository`).
-2. Wire **Admissions**, **Home**, and **Notices** to Supabase.
+1. Wire **Admissions**, **Home** (remaining non-attendance/non-fee stats), and **Notices** to Supabase.
+2. Integrate **Razorpay** online payments (columns already prepared on `payments`) and **FCM** push notifications.
 
 ---
 
