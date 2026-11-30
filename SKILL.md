@@ -80,6 +80,15 @@ Adds daily attendance, leave requests, absence notifications, and reporting RPCs
 * **RLS**: Teachers can read/mark attendance and review leave only for their `class_teacher_id` sections; parents/students read via `get_my_student_ids()`; `principal`/`super_admin` have full access; `fee_clerk` has no attendance access.
 * **RPCs**: `get_attendance_sections`, `get_section_attendance_roster`, `submit_section_attendance` (idempotent bulk upsert accepting exceptions + creating absence notifications for linked parents), `submit_leave_request`, `review_leave_request` (auto-marks `'leave'` on approved dates), `get_daily_attendance_summary`, `get_student_monthly_attendance`, `get_low_attendance_students`, and `get_attendance_dashboard_stats`.
 
+### Migration 7: `supabase/migrations/0007_rls_fixes.sql`
+* Hardens `profiles_self_update` so non-admins cannot change their own `role` or `is_active`.
+* Updates `get_my_student_ids()` to also resolve students linked via `guardians.profile_id`.
+* Restricts `update_student_admission` strictly to `super_admin` and `principal`.
+* Scopes `get_student_monthly_attendance` for teachers to their `class_teacher_id` sections.
+
+### Migration 8: `supabase/migrations/0008_indexes.sql`
+* Adds non-duplicate performance indexes for attendance aggregation, approved leave date-range lookups, pending leave queues, notification deduplication, `sections(class_teacher_id)`, `student_enrollments(academic_year_id, section_id)`, and `guardians(profile_id)`.
+
 ---
 
 ## 4. Row-Level Security (RLS) Blueprint
@@ -134,11 +143,17 @@ lib/
 ```
 
 ### C. Backend Setup Order (Fresh Supabase Project)
-1. In **Supabase SQL Editor**, run the 3 migrations in exact order:
+1. In **Supabase SQL Editor**, run all migrations in exact order:
    1. `supabase/migrations/0001_v1_schema.sql`
    2. `supabase/migrations/0002_student_admission.sql`
    3. `supabase/migrations/0003_teachers.sql`
-2. Deploy Edge Function: `supabase/functions/create-teacher-account/index.ts`.
+   4. `supabase/migrations/0004_edit_rpcs.sql`
+   5. `supabase/migrations/0005_academic_years_and_mappings.sql`
+   6. `supabase/migrations/0006_attendance.sql`
+   7. `supabase/migrations/0007_rls_fixes.sql`
+   8. `supabase/migrations/0008_indexes.sql`
+2. Deploy the Edge Function: `supabase/functions/create-teacher-account/index.ts` (required for creating teacher Auth accounts).
+3. *(Optional)* Run `supabase/tests/rls_checks.sql` in the SQL Editor to verify RLS and RPC access rules across all roles (runs inside a transaction and rolls back).
 3. **Create your first login user** (no seed/demo data required):
    - Create an Auth user in **Authentication → Users** (with Auto Confirm enabled) and copy their UID.
    - Insert their `profiles` row:
@@ -174,6 +189,10 @@ lib/
   * **Admissions** (`features/admissions/`)
   * **Home Dashboard (non-attendance stats)** (`features/home/`)
   * **Notices**
+
+### Cleanup Pass Done (Pre-Fees)
+* **RLS Audit & Fixes**: Audited `0001`–`0006`, added `supabase/migrations/0007_rls_fixes.sql`, and created `supabase/tests/rls_checks.sql` for role-based RLS/RPC verification.
+* **Indexes**: Added complementary attendance, leave, notification, and RLS lookup indexes in `supabase/migrations/0008_indexes.sql` without duplicating `0006` indexes.
 
 ### Next Steps
 1. Wire **Fees** (add fee tables + payment RPC, then wire `SupabaseFeesRepository`).
