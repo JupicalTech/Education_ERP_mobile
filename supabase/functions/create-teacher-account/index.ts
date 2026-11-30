@@ -4,11 +4,26 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+}
+
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+
   if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-      status: 405,
-    });
+    return jsonResponse({ error: 'Method not allowed' }, 405);
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -23,7 +38,7 @@ Deno.serve(async (req) => {
   // 1. Verify caller is principal or super_admin
   const { data: caller, error: authErr } = await callerClient.auth.getUser();
   if (authErr || !caller.user) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 });
+    return jsonResponse({ error: 'Unauthorized' }, 401);
   }
 
   const adminClient = createClient(supabaseUrl, serviceRoleKey);
@@ -34,26 +49,31 @@ Deno.serve(async (req) => {
     .single();
 
   if (!callerProfile || !['principal', 'super_admin'].includes(callerProfile.role)) {
-    return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403 });
+    return jsonResponse({ error: 'Forbidden' }, 403);
   }
 
   const payload = await req.json();
-  const email = payload.email as string;
+  const email = (payload.email as string | undefined)?.trim();
+  if (!email) {
+    return jsonResponse({ error: 'Teacher email is required' }, 400);
+  }
 
-  // 2. Invite or create auth user
-  const { data: createdUser, error: inviteErr } =
-    await adminClient.auth.admin.inviteUserByEmail(email, {
-      data: {
+  // 2. Create auth user (auto-confirmed so it works without SMTP rate limits)
+  const { data: createdUser, error: createErr } =
+    await adminClient.auth.admin.createUser({
+      email,
+      email_confirm: true,
+      user_metadata: {
         role: 'teacher',
         first_name: payload.first_name,
         last_name: payload.last_name,
       },
     });
 
-  if (inviteErr || !createdUser.user) {
-    return new Response(
-      JSON.stringify({ error: inviteErr?.message ?? 'Failed to create auth user' }),
-      { status: 400 },
+  if (createErr || !createdUser.user) {
+    return jsonResponse(
+      { error: createErr?.message ?? 'Failed to create auth user' },
+      400,
     );
   }
 
@@ -66,11 +86,8 @@ Deno.serve(async (req) => {
   if (rpcErr) {
     // Rollback auth user if DB transaction fails
     await adminClient.auth.admin.deleteUser(createdUser.user.id);
-    return new Response(JSON.stringify({ error: rpcErr.message }), { status: 400 });
+    return jsonResponse({ error: rpcErr.message }, 400);
   }
 
-  return new Response(JSON.stringify({ teacher_id: teacherId }), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
+  return jsonResponse({ teacher_id: teacherId }, 200);
 });

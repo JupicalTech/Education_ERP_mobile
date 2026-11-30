@@ -862,26 +862,44 @@ class _TeacherFormScreenState extends ConsumerState<TeacherFormScreen> {
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: DropdownButtonFormField<String?>(
-                  initialValue: d.reportingToName,
-                  decoration: const InputDecoration(labelText: 'Reporting To'),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('Principal'),
-                    ),
-                    ...staffList
+                child: Builder(
+                  builder: (context) {
+                    final staffNames = staffList
                         .where((t) => t.id != d.id)
-                        .map(
-                          (t) => DropdownMenuItem<String?>(
-                            value: t.fullName,
-                            child: Text(t.fullName),
+                        .map((t) => t.fullName.trim())
+                        .where((n) => n.isNotEmpty)
+                        .toSet()
+                        .toList();
+                    final rawRep = (d.reportingToName ?? '').trim();
+                    final effectiveInitial =
+                        (rawRep.isEmpty || rawRep == 'Principal')
+                            ? null
+                            : rawRep;
+                    if (effectiveInitial != null &&
+                        !staffNames.contains(effectiveInitial)) {
+                      staffNames.add(effectiveInitial);
+                    }
+                    return DropdownButtonFormField<String?>(
+                      initialValue: effectiveInitial,
+                      decoration:
+                          const InputDecoration(labelText: 'Reporting To'),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Principal'),
+                        ),
+                        ...staffNames.map(
+                          (name) => DropdownMenuItem<String?>(
+                            value: name,
+                            child: Text(name),
                           ),
                         ),
-                  ],
-                  onChanged: (v) => notifier.updateDraft(
-                    (c) => c.copyWith(reportingToName: v ?? 'Principal'),
-                  ),
+                      ],
+                      onChanged: (v) => notifier.updateDraft(
+                        (c) => c.copyWith(reportingToName: v ?? 'Principal'),
+                      ),
+                    );
+                  },
                 ),
               ),
             ],

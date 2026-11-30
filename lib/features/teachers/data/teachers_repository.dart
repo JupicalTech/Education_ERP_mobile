@@ -330,10 +330,22 @@ class SupabaseTeachersRepository implements TeachersRepository {
 
   @override
   Future<Teacher> createTeacher(Teacher draft) async {
-    final teacherId = await _client.rpc<String>(
-      'create_teacher',
-      params: {'payload': draft.toRpcPayload()},
+    final res = await _client.functions.invoke(
+      'create-teacher-account',
+      body: draft.toRpcPayload(),
     );
+
+    final data = res.data is Map<String, dynamic>
+        ? res.data as Map<String, dynamic>
+        : <String, dynamic>{};
+    if (res.status >= 400 || data['error'] != null) {
+      throw Exception(data['error'] ?? 'Failed to create teacher account');
+    }
+
+    final teacherId = data['teacher_id'] as String?;
+    if (teacherId == null || teacherId.isEmpty) {
+      throw Exception('Teacher ID missing from server response');
+    }
 
     final row = await _client
         .from('teachers')
