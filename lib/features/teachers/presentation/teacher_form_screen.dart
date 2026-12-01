@@ -5,6 +5,8 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/data/user_role.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../classes/providers/classes_providers.dart';
+import '../../subjects/providers/subjects_providers.dart';
 import '../data/teacher_model.dart';
 import '../providers/teachers_providers.dart';
 
@@ -1017,15 +1019,35 @@ class _TeacherFormScreenState extends ConsumerState<TeacherFormScreen> {
     );
   }
 
+  List<String> _availableSubjectNames() {
+    final dbSubjects = ref.watch(subjectsProvider).value ?? const [];
+    if (dbSubjects.isEmpty) return _subjects;
+    return {
+      ...dbSubjects.map((s) => s.name),
+      ...ref.read(teacherFormProvider).draft.teachableSubjects,
+    }.toList();
+  }
+
   Widget _buildAssignmentStep(TeacherFormState formState) {
     final d = formState.draft;
     final notifier = ref.read(teacherFormProvider.notifier);
     final allTeachers = ref.watch(teachersProvider).value ?? const [];
+    final subjectNames = _availableSubjectNames();
 
-    final sectionOptions = [
-      for (final c in _classes)
-        for (final s in _sections) '$c-$s',
-    ];
+    final dbClasses = ref.watch(classesProvider).value ?? const [];
+    final sectionOptions = dbClasses.isNotEmpty
+        ? [
+            for (final c in dbClasses)
+              for (final s in c.sections) '${c.name}-${s.name}',
+          ]
+        : [
+            for (final c in _classes)
+              for (final s in _sections) '$c-$s',
+          ];
+    if (d.classTeacherSection != null &&
+        !sectionOptions.contains(d.classTeacherSection)) {
+      sectionOptions.add(d.classTeacherSection!);
+    }
 
     final existingHolder = d.classTeacherSection == null
         ? null
@@ -1047,7 +1069,7 @@ class _TeacherFormScreenState extends ConsumerState<TeacherFormScreen> {
           Wrap(
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.sm,
-            children: _subjects
+            children: subjectNames
                 .map(
                   (subj) => FilterChip(
                     label: Text(subj),
@@ -1375,9 +1397,25 @@ class _TeacherFormScreenState extends ConsumerState<TeacherFormScreen> {
   }
 
   Future<void> _showAddAssignmentDialog(TeacherFormNotifier notifier) async {
-    var cls = _classes.first;
-    var sec = _sections.first;
-    var subj = _subjects.first;
+    final subjectNames = _availableSubjectNames();
+    final dbClasses = ref.read(classesProvider).value ?? const [];
+    final classNames = dbClasses.isNotEmpty
+        ? dbClasses.map((c) => c.name).toList()
+        : _classes;
+    var cls = classNames.first;
+    List<String> sectionsFor(String className) {
+      if (dbClasses.isNotEmpty) {
+        final match = dbClasses.where((c) => c.name == className).firstOrNull;
+        if (match != null && match.sections.isNotEmpty) {
+          return match.sections.map((s) => s.name).toList();
+        }
+      }
+      return _sections;
+    }
+
+    var secList = sectionsFor(cls);
+    var sec = secList.first;
+    var subj = subjectNames.first;
 
     final ok = await showDialog<bool>(
       context: context,
@@ -1390,18 +1428,24 @@ class _TeacherFormScreenState extends ConsumerState<TeacherFormScreen> {
               DropdownButtonFormField<String>(
                 initialValue: cls,
                 decoration: const InputDecoration(labelText: 'Class'),
-                items: _classes
+                items: classNames
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
                 onChanged: (v) {
-                  if (v != null) setDlgState(() => cls = v);
+                  if (v != null) {
+                    setDlgState(() {
+                      cls = v;
+                      secList = sectionsFor(v);
+                      if (!secList.contains(sec)) sec = secList.first;
+                    });
+                  }
                 },
               ),
               const SizedBox(height: AppSpacing.sm),
               DropdownButtonFormField<String>(
                 initialValue: sec,
                 decoration: const InputDecoration(labelText: 'Section'),
-                items: _sections
+                items: secList
                     .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                     .toList(),
                 onChanged: (v) {
@@ -1412,7 +1456,7 @@ class _TeacherFormScreenState extends ConsumerState<TeacherFormScreen> {
               DropdownButtonFormField<String>(
                 initialValue: subj,
                 decoration: const InputDecoration(labelText: 'Subject'),
-                items: _subjects
+                items: subjectNames
                     .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                     .toList(),
                 onChanged: (v) {

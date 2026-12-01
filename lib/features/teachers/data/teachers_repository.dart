@@ -316,16 +316,93 @@ class SupabaseTeachersRepository implements TeachersRepository {
 
   final SupabaseClient _client;
 
+  static const _teacherSelect =
+      '*, profiles!teachers_profile_id_fkey(*), '
+      'teacher_qualifications(*), teacher_experience(*), '
+      'teacher_documents(*), teacher_bank_details(*), '
+      'teacher_subjects(subjects(name))';
+
+  Future<List<Teacher>> _hydrateTeachers(List<Map<String, dynamic>> rows) async {
+    if (rows.isEmpty) return const [];
+    final profileIds = rows
+        .map((r) => r['profile_id'] as String?)
+        .whereType<String>()
+        .toList();
+
+    final classTeacherMap = <String, String>{};
+    final assignmentsMap = <String, List<Map<String, dynamic>>>{};
+
+    if (profileIds.isNotEmpty) {
+      final secRows = await _client
+          .from('sections')
+          .select('class_teacher_id, name, classes(name)')
+          .inFilter('class_teacher_id', profileIds);
+      for (final s in (secRows as List).cast<Map<String, dynamic>>()) {
+        final pid = s['class_teacher_id'] as String?;
+        final cName = (s['classes'] as Map<String, dynamic>?)?['name'] as String?;
+        final sName = s['name'] as String?;
+        if (pid != null && cName != null && sName != null) {
+          classTeacherMap[pid] = '$cName-$sName';
+        }
+      }
+
+      final cstRows = await _client
+          .from('class_subject_teachers')
+          .select(
+            'teacher_id, academic_year_id, academic_years(name), '
+            'subjects(name), sections(name, classes(name))',
+          )
+          .inFilter('teacher_id', profileIds);
+      for (final c in (cstRows as List).cast<Map<String, dynamic>>()) {
+        final pid = c['teacher_id'] as String?;
+        if (pid == null) continue;
+        final ayName =
+            (c['academic_years'] as Map<String, dynamic>?)?['name'] as String?;
+        final subjName =
+            (c['subjects'] as Map<String, dynamic>?)?['name'] as String?;
+        final sec = c['sections'] as Map<String, dynamic>?;
+        final secName = sec?['name'] as String?;
+        final clsName =
+            (sec?['classes'] as Map<String, dynamic>?)?['name'] as String?;
+        assignmentsMap.putIfAbsent(pid, () => []).add({
+          'academic_year_id': ayName ?? c['academic_year_id'] ?? '',
+          'class_name': clsName ?? '',
+          'section_name': secName ?? '',
+          'subject': subjName ?? '',
+        });
+      }
+    }
+
+    return rows.map((row) {
+      final pid = row['profile_id'] as String?;
+      return Teacher.fromJson({
+        ...row,
+        if (pid != null && classTeacherMap.containsKey(pid))
+          'class_teacher_section': classTeacherMap[pid],
+        if (pid != null && assignmentsMap.containsKey(pid))
+          'assignments': assignmentsMap[pid],
+      });
+    }).toList();
+  }
+
+  Future<Teacher> _fetchOne(String teacherId) async {
+    final row = await _client
+        .from('teachers')
+        .select(_teacherSelect)
+        .eq('id', teacherId)
+        .single();
+    final hydrated = await _hydrateTeachers([row]);
+    return hydrated.first;
+  }
+
   @override
   Future<List<Teacher>> fetchTeachers() async {
     final rows = await _client
         .from('teachers')
-        .select('*, profiles!teachers_profile_id_fkey(*)')
+        .select(_teacherSelect)
         .order('created_at', ascending: false);
 
-    return (rows as List<dynamic>)
-        .map((row) => Teacher.fromJson(row as Map<String, dynamic>))
-        .toList();
+    return _hydrateTeachers((rows as List).cast<Map<String, dynamic>>());
   }
 
   @override
@@ -347,13 +424,7 @@ class SupabaseTeachersRepository implements TeachersRepository {
       throw Exception('Teacher ID missing from server response');
     }
 
-    final row = await _client
-        .from('teachers')
-        .select('*, profiles!teachers_profile_id_fkey(*)')
-        .eq('id', teacherId)
-        .single();
-
-    return Teacher.fromJson(row);
+    return _fetchOne(teacherId);
   }
 
   @override
@@ -363,12 +434,7 @@ class SupabaseTeachersRepository implements TeachersRepository {
       params: {'p_teacher_id': teacherId, 'payload': updated.toRpcPayload()},
     );
 
-    final row = await _client
-        .from('teachers')
-        .select('*, profiles!teachers_profile_id_fkey(*)')
-        .eq('id', teacherId)
-        .single();
-    return Teacher.fromJson(row);
+    return _fetchOne(teacherId);
   }
 
   @override
@@ -377,11 +443,6 @@ class SupabaseTeachersRepository implements TeachersRepository {
       'set_teacher_active',
       params: {'p_teacher_id': teacherId, 'p_is_active': isActive},
     );
-    final row = await _client
-        .from('teachers')
-        .select('*, profiles!teachers_profile_id_fkey(*)')
-        .eq('id', teacherId)
-        .single();
-    return Teacher.fromJson(row);
+    return _fetchOne(teacherId);
   }
 }

@@ -595,6 +595,19 @@ class Teacher {
 
   factory Teacher.fromJson(Map<String, dynamic> json) {
     final profile = json['profiles'] as Map<String, dynamic>?;
+    final rawQuals = (json['teacher_qualifications'] as List?) ?? const [];
+    final rawExps = (json['teacher_experience'] as List?) ?? const [];
+    final rawDocs = (json['teacher_documents'] as List?) ?? const [];
+    final rawSubjs = (json['teacher_subjects'] as List?) ?? const [];
+    final rawAssigns = (json['assignments'] as List?) ?? const [];
+    final rawBank = json['teacher_bank_details'];
+    Map<String, dynamic>? bankMap;
+    if (rawBank is Map<String, dynamic>) {
+      bankMap = rawBank;
+    } else if (rawBank is List && rawBank.isNotEmpty) {
+      bankMap = rawBank.first as Map<String, dynamic>;
+    }
+
     return Teacher(
       id: json['id'] as String,
       profileId: (json['profile_id'] as String?) ?? '',
@@ -648,6 +661,25 @@ class Teacher {
       ),
       teachingLicenseNumber: json['teaching_license_number'] as String?,
       isActive: (profile?['is_active'] as bool?) ?? (json['is_active'] as bool?) ?? true,
+      qualifications: rawQuals
+          .map((e) => TeacherQualification.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      experiences: rawExps
+          .map((e) => TeacherExperience.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      documents: rawDocs
+          .map((e) => TeacherDocument.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      bankDetails: bankMap != null ? TeacherBankDetails.fromJson(bankMap) : null,
+      teachableSubjects: rawSubjs
+          .map((e) => ((e as Map<String, dynamic>)['subjects']
+              as Map<String, dynamic>?)?['name'] as String?)
+          .whereType<String>()
+          .toList(),
+      classTeacherSection: json['class_teacher_section'] as String?,
+      assignments: rawAssigns
+          .map((e) => TeacherAssignment.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
   }
 }

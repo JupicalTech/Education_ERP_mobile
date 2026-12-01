@@ -162,6 +162,7 @@ lib/
    8. `supabase/migrations/0008_indexes.sql`
    9. `supabase/migrations/0009_fees_schema.sql`
    10. `supabase/migrations/0010_fees_rpcs.sql`
+   11. `supabase/migrations/0011_fix_create_teacher_rpc.sql`
 2. Deploy the Edge Function: `supabase/functions/create-teacher-account/index.ts` (required for creating teacher Auth accounts).
 3. *(Optional)* Run `supabase/tests/rls_checks.sql` and `supabase/tests/fees_checks.sql` in the SQL Editor to verify RLS and RPC access rules across all roles (each runs inside a transaction and rolls back).
 3. **Create your first login user** (no seed/demo data required):

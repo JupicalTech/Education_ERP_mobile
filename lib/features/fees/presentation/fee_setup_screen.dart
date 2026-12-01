@@ -66,12 +66,19 @@ class _FeeStructuresTab extends ConsumerStatefulWidget {
   ConsumerState<_FeeStructuresTab> createState() => _FeeStructuresTabState();
 }
 
-class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
+class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab>
+    with AutomaticKeepAliveClientMixin {
   String? _yearId;
   String? _classId;
   List<FeeStructureItem> _items = [];
   bool _loading = false;
   bool _saving = false;
+  bool _initialLoaded = false;
+  String? _statusMessage;
+  bool _statusIsError = false;
+
+  @override
+  bool get wantKeepAlive => true;
 
   Future<void> _loadStructure() async {
     if (_yearId == null || _classId == null) return;
@@ -96,10 +103,17 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
     }
   }
 
-  Future<void> _addItemDialog(List<FeeHead> heads) async {
+  Future<void> _addOrEditItemDialog(
+    List<FeeHead> heads, {
+    FeeStructureItem? existing,
+    int? editIndex,
+  }) async {
     final activeHeads = heads
         .where(
-          (h) => h.isActive && !_items.any((i) => i.feeHeadId == h.id),
+          (h) =>
+              h.isActive &&
+              (existing?.feeHeadId == h.id ||
+                  !_items.any((i) => i.feeHeadId == h.id)),
         )
         .toList();
     if (activeHeads.isEmpty) {
@@ -109,17 +123,26 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
       return;
     }
 
-    var selectedHead = activeHeads.first;
-    var freq = FeeFrequency.monthly;
-    final amtCtrl = TextEditingController();
-    final dayCtrl = TextEditingController(text: '10');
+    var selectedHead = existing != null
+        ? activeHeads.firstWhere(
+            (h) => h.id == existing.feeHeadId,
+            orElse: () => activeHeads.first,
+          )
+        : activeHeads.first;
+    var freq = existing?.frequency ?? FeeFrequency.monthly;
+    final amtCtrl = TextEditingController(
+      text: existing != null ? existing.amount.toStringAsFixed(0) : '',
+    );
+    final dayCtrl = TextEditingController(
+      text: '${existing?.dueDay ?? 10}',
+    );
     final formKey = GlobalKey<FormState>();
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Add Fee Item'),
+          title: Text(existing == null ? 'Add Fee Item' : 'Edit Fee Item'),
           content: Form(
             key: formKey,
             child: Column(
@@ -131,9 +154,11 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
                   items: activeHeads
                       .map((h) => DropdownMenuItem(value: h, child: Text(h.name)))
                       .toList(),
-                  onChanged: (v) {
-                    if (v != null) setDlg(() => selectedHead = v);
-                  },
+                  onChanged: existing != null
+                      ? null
+                      : (v) {
+                          if (v != null) setDlg(() => selectedHead = v);
+                        },
                 ),
                 const SizedBox(height: AppSpacing.md),
                 TextFormField(
@@ -182,7 +207,7 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
                   Navigator.pop(ctx, true);
                 }
               },
-              child: const Text('Add'),
+              child: Text(existing == null ? 'Add' : 'Update'),
             ),
           ],
         ),
@@ -190,24 +215,33 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
     );
 
     if (ok == true) {
+      final updatedItem = FeeStructureItem(
+        id: existing?.id,
+        feeHeadId: selectedHead.id,
+        feeHeadName: selectedHead.name,
+        amount: double.parse(amtCtrl.text.trim()),
+        frequency: freq,
+        dueDay: int.parse(dayCtrl.text.trim()),
+      );
       setState(() {
-        _items = [
-          ..._items,
-          FeeStructureItem(
-            feeHeadId: selectedHead.id,
-            feeHeadName: selectedHead.name,
-            amount: double.parse(amtCtrl.text.trim()),
-            frequency: freq,
-            dueDay: int.parse(dayCtrl.text.trim()),
-          ),
-        ];
+        if (editIndex != null) {
+          _items = [
+            for (var i = 0; i < _items.length; i++)
+              if (i == editIndex) updatedItem else _items[i],
+          ];
+        } else {
+          _items = [..._items, updatedItem];
+        }
       });
     }
   }
 
   Future<void> _saveStructure() async {
     if (_yearId == null || _classId == null) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _statusMessage = null;
+    });
     try {
       await ref.read(feesRepositoryProvider).saveFeeStructure(
             academicYearId: _yearId!,
@@ -215,47 +249,55 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
             items: _items,
           );
       if (mounted) {
-        setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Fee structure saved')),
-        );
+        setState(() {
+          _saving = false;
+          _statusMessage = 'Fee structure saved successfully.';
+          _statusIsError = false;
+        });
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(friendlyFeeError(e))),
-        );
+        setState(() {
+          _saving = false;
+          _statusMessage = friendlyFeeError(e);
+          _statusIsError = true;
+        });
       }
     }
   }
 
   Future<void> _generateForClass() async {
     if (_classId == null) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _statusMessage = null;
+    });
     try {
       final count =
           await ref.read(feesRepositoryProvider).generateClassFees(_classId!);
       ref.invalidate(dueListProvider);
       ref.invalidate(feesDashboardStatsProvider);
       if (mounted) {
-        setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Generated $count new fee installment(s)')),
-        );
+        setState(() {
+          _saving = false;
+          _statusMessage = 'Generated $count new fee installment(s).';
+          _statusIsError = false;
+        });
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(friendlyFeeError(e))),
-        );
+        setState(() {
+          _saving = false;
+          _statusMessage = friendlyFeeError(e);
+          _statusIsError = true;
+        });
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final years = ref.watch(academicYearsProvider).value ?? const [];
     final classes = ref.watch(classesProvider).value ?? const [];
     final heads = ref.watch(feeHeadsProvider).value ?? const [];
@@ -265,6 +307,9 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
     }
     if (_classId == null && classes.isNotEmpty) {
       _classId = classes.first.id;
+    }
+    if (!_initialLoaded && _yearId != null && _classId != null) {
+      _initialLoaded = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadStructure());
     }
 
@@ -310,7 +355,7 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
               child: SectionHeader(title: 'Structure Items'),
             ),
             TextButton.icon(
-              onPressed: () => _addItemDialog(heads),
+              onPressed: () => _addOrEditItemDialog(heads),
               icon: const Icon(Icons.add),
               label: const Text('Add Head'),
             ),
@@ -346,6 +391,14 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                       IconButton(
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: () => _addOrEditItemDialog(
+                          heads,
+                          existing: item,
+                          editIndex: i,
+                        ),
+                      ),
+                      IconButton(
                         icon: const Icon(Icons.delete_outline),
                         onPressed: () => setState(() => _items.removeAt(i)),
                       ),
@@ -356,6 +409,51 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab> {
             ),
           ),
         const SizedBox(height: AppSpacing.lg),
+        if (_statusMessage != null) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            decoration: BoxDecoration(
+              color: _statusIsError
+                  ? Theme.of(context).colorScheme.errorContainer
+                  : Colors.green.shade50,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: _statusIsError
+                    ? Theme.of(context).colorScheme.error
+                    : Colors.green.shade400,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  _statusIsError
+                      ? Icons.error_outline
+                      : Icons.check_circle_outline,
+                  color: _statusIsError
+                      ? Theme.of(context).colorScheme.error
+                      : Colors.green.shade800,
+                  size: 18,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    _statusMessage!,
+                    style: TextStyle(
+                      color: _statusIsError
+                          ? Theme.of(context).colorScheme.onErrorContainer
+                          : Colors.green.shade900,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
         Row(
           children: [
             Expanded(
