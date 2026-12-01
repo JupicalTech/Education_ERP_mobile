@@ -150,6 +150,7 @@ abstract final class AppTheme {
         ),
         side: BorderSide.none,
         labelStyle: textTheme.labelMedium,
+        labelPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: colorScheme.surface,

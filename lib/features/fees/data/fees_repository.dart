@@ -67,6 +67,11 @@ abstract class FeesRepository {
     required String classId,
     required List<FeeStructureItem> items,
   });
+  Future<void> deleteFeeStructure({
+    required String academicYearId,
+    required String classId,
+  });
+  Future<void> deleteStudentFee(String studentFeeId);
   Future<int> generateClassFees(String classId);
   Future<int> generateSectionFees(String sectionId);
 
@@ -316,6 +321,28 @@ class SupabaseFeesRepository implements FeesRepository {
       params: {'p_class_id': classId},
     );
     return (res as num).toInt();
+  }
+
+  @override
+  Future<void> deleteFeeStructure({
+    required String academicYearId,
+    required String classId,
+  }) async {
+    await _client.rpc(
+      'delete_fee_structure',
+      params: {
+        'p_academic_year_id': academicYearId,
+        'p_class_id': classId,
+      },
+    );
+  }
+
+  @override
+  Future<void> deleteStudentFee(String studentFeeId) async {
+    await _client.rpc(
+      'delete_student_fee',
+      params: {'p_student_fee_id': studentFeeId},
+    );
   }
 
   @override

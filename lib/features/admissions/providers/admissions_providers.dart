@@ -87,6 +87,18 @@ class AdmissionsNotifier extends Notifier<List<AdmissionEnquiry>> {
   }
 
   /// Marks the enquiry as admitted and automatically creates a Student record.
+  void updateEnquiry(AdmissionEnquiry updated) {
+    state = [
+      for (final item in state)
+        if (item.id == updated.id) updated else item,
+    ];
+  }
+
+  void deleteEnquiry(String id) {
+    state = state.where((item) => item.id != id).toList();
+  }
+
+  /// Marks the enquiry as admitted and automatically creates a Student record.
   Future<void> approveAdmission(AdmissionEnquiry enquiry) async {
     updateStatus(enquiry.id, LeadStatus.admitted);
 

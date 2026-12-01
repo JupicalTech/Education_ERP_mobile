@@ -5,6 +5,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
 import '../data/admission_model.dart';
 import '../providers/admissions_providers.dart';
+import 'new_enquiry_screen.dart';
 
 class AdmissionDetailScreen extends ConsumerStatefulWidget {
   const AdmissionDetailScreen({super.key, required this.enquiryId});
@@ -30,6 +31,39 @@ class _AdmissionDetailScreenState extends ConsumerState<AdmissionDetailScreen> {
   void dispose() {
     _noteController.dispose();
     super.dispose();
+  }
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    AdmissionEnquiry enquiry,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete ${enquiry.studentName}?'),
+        content: const Text('Remove this admission enquiry?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    ref.read(admissionsProvider.notifier).deleteEnquiry(enquiry.id);
+    Navigator.of(context).pop();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Enquiry for ${enquiry.studentName} deleted.')),
+    );
   }
 
   @override
@@ -110,6 +144,26 @@ class _AdmissionDetailScreenState extends ConsumerState<AdmissionDetailScreen> {
                 StatusChip(
                   status: enquiry.status.chipType,
                   label: enquiry.status.label,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                IconButton(
+                  tooltip: 'Edit enquiry',
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => NewEnquiryScreen(editingEnquiry: enquiry),
+                      ),
+                    );
+                  },
+                ),
+                IconButton(
+                  tooltip: 'Delete enquiry',
+                  icon: Icon(
+                    Icons.delete_outline,
+                    color: colorScheme.error,
+                  ),
+                  onPressed: () => _confirmDelete(context, enquiry),
                 ),
               ],
             ),

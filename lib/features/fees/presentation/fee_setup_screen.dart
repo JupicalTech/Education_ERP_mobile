@@ -266,6 +266,63 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab>
     }
   }
 
+  Future<void> _deleteStructure() async {
+    if (_yearId == null || _classId == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Fee Structure?'),
+        content: const Text(
+          'This will remove this class fee structure and any unpaid generated dues for the selected academic year. Paid fee records are protected.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _saving = true;
+      _statusMessage = null;
+    });
+    try {
+      await ref.read(feesRepositoryProvider).deleteFeeStructure(
+            academicYearId: _yearId!,
+            classId: _classId!,
+          );
+      ref.invalidate(dueListProvider);
+      ref.invalidate(feesDashboardStatsProvider);
+      if (mounted) {
+        setState(() {
+          _items = const [];
+          _saving = false;
+          _statusMessage = 'Fee structure deleted.';
+          _statusIsError = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _statusMessage = friendlyFeeError(e);
+          _statusIsError = true;
+        });
+      }
+    }
+  }
+
   Future<void> _generateForClass() async {
     if (_classId == null) return;
     setState(() {
@@ -470,6 +527,15 @@ class _FeeStructuresTabState extends ConsumerState<_FeeStructuresTab>
                 icon: Icons.auto_awesome_outlined,
                 onPressed: _saving ? null : _generateForClass,
               ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            IconButton(
+              tooltip: 'Delete fee structure',
+              icon: Icon(
+                Icons.delete_outline,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              onPressed: _saving ? null : _deleteStructure,
             ),
           ],
         ),

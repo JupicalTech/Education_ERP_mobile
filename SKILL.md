@@ -97,6 +97,22 @@ Adds daily attendance, leave requests, absence notifications, and reporting RPCs
 ### Migration 10: `supabase/migrations/0010_fees_rpcs.sql`
 * **RPCs**: `save_fee_structure`, `generate_student_fees` (plus `generate_section_fees`, `generate_class_fees`, and `AFTER INSERT` trigger on `student_enrollments`), `request_concession`, `review_concession` (`principal` / `super_admin` only), `calc_late_fine`, `collect_fee_payment` (row-locked `RC/<year>/NNNNNN` counter + parent notification), `cancel_payment` (`principal` / `super_admin` only), `get_student_fee_summary`, `get_student_fee_ledger`, `get_receipt`, `get_due_list`, `get_daily_collection`, `get_collection_report`, `get_fees_dashboard_stats`, and `send_due_reminders`.
 
+### Migration 11–12: `0011_fix_create_teacher_rpc.sql` & `0012_concession_types.sql`
+* Fixes `create_teacher` RPC and adds configurable `concession_types`.
+
+### Migration 13: `supabase/migrations/0013_class_section_rpcs.sql`
+* Adds `save_class(p_class_id, p_name, p_display_order, p_sections)` and `delete_class(p_class_id)` (`principal` / `super_admin` only).
+* Creates/updates classes and sections atomically, preserves section IDs on rename, supports `clear_class_teacher`, and blocks deleting any class/section with enrolled students, assigned `class_teacher_id`, subject-teacher mappings, attendance/leave records, or active fee structures (`fee_structure_items`).
+
+### Migration 14: `supabase/migrations/0014_delete_teacher_student_rpcs.sql`
+* Adds `delete_teacher(p_teacher_id)` and `delete_student(p_student_id)` (`principal` / `super_admin` only) with dependency checks (unpaid auto-generated `student_fees` with `paid_amount = 0` do not block deleting a student).
+
+### Migration 15: `supabase/migrations/0015_delete_academic_year_rpc.sql`
+* Adds `delete_academic_year(p_academic_year_id)` (`principal` / `super_admin` only), blocking if `is_current` or linked enrollments, mappings, attendance/leaves, or fee/payment records exist.
+
+### Migration 16: `supabase/migrations/0016_delete_fee_rpcs.sql`
+* Adds `delete_fee_structure(p_academic_year_id, p_class_id)` and `delete_student_fee(p_student_fee_id)` (`super_admin` / `principal` / `fee_clerk`), protecting paid fee records while allowing cleanup of unpaid dues and structures.
+
 ---
 
 ## 4. Row-Level Security (RLS) Blueprint
@@ -164,8 +180,12 @@ lib/
    10. `supabase/migrations/0010_fees_rpcs.sql`
    11. `supabase/migrations/0011_fix_create_teacher_rpc.sql`
    12. `supabase/migrations/0012_concession_types.sql`
+   13. `supabase/migrations/0013_class_section_rpcs.sql`
+   14. `supabase/migrations/0014_delete_teacher_student_rpcs.sql`
+   15. `supabase/migrations/0015_delete_academic_year_rpc.sql`
+   16. `supabase/migrations/0016_delete_fee_rpcs.sql`
 2. Deploy the Edge Function: `supabase/functions/create-teacher-account/index.ts` (required for creating teacher Auth accounts).
-3. *(Optional)* Run `supabase/tests/rls_checks.sql` and `supabase/tests/fees_checks.sql` in the SQL Editor to verify RLS and RPC access rules across all roles (each runs inside a transaction and rolls back).
+3. *(Optional)* Run `supabase/tests/rls_checks.sql`, `supabase/tests/fees_checks.sql`, and `supabase/tests/class_section_checks.sql` in the SQL Editor to verify RLS and RPC access rules across all roles (each runs inside a transaction and rolls back).
 3. **Create your first login user** (no seed/demo data required):
    - Create an Auth user in **Authentication → Users** (with Auto Confirm enabled) and copy their UID.
    - Insert their `profiles` row:
@@ -185,7 +205,7 @@ lib/
 3. `go_router` (`routerProvider`) with role-based redirect guards (logged out → `/login`, logged in → role home, cross-role routes blocked).
 4. Design system (`core/theme/`), shared widgets (`core/widgets/`), and `ResponsiveScaffold` (bottom `NavigationBar` < 900px, `NavigationRail` ≥ 900px).
 5. `LoginScreen` (email/password + 5 quick-login role buttons for `Principal`, `Fee Clerk`, `Teacher`, `Student`, `Parent` signing in via `<role>@school.edu` / `password123`) + 6 role home screens.
-6. V1 feature UIs: **Academic Years** (create/edit sessions with April–March default or custom dates, set current year), **Classes & Sections** (add class with common-name quick-fill, multi-select sections + custom section `+` button, add/delete sections inside each class), **Subjects & Teacher Mapping** (CRUD subjects + assign section-subject-teacher for current year), **Students** (directory, detail/edit, multi-step admission), **Teachers** (directory, 7-step form, detail/edit, activate/deactivate), **Attendance** (section roll-call), **Fees** (dues & collection), **Admissions**.
+6. V1 feature UIs: **Academic Years** (create/edit/delete sessions with April–March default or custom dates, set current year), **Classes & Sections** (full-screen create/edit `ClassFormScreen` with quick-fill chips, `display_order`, section rename/add/remove, unassign class teacher, and safe delete), **Subjects & Teacher Mapping** (CRUD subjects + assign section-subject-teacher for current year), **Students** (directory, detail/edit/delete, multi-step admission), **Teachers** (directory, 7-step form, detail/edit/delete, activate/deactivate), **Attendance** (section roll-call), **Fees** (setup/delete structure, dues & collection, delete unpaid dues), **Admissions** (create/edit/delete enquiries).
 
 ### Backend Wiring Status
 * **Live on Supabase**:

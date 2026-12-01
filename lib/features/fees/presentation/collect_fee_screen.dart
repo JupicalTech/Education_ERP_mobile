@@ -100,6 +100,54 @@ class _CollectFeeScreenState extends ConsumerState<CollectFeeScreen> {
     }
   }
 
+  Future<void> _deleteFeeDue(StudentFeeLedgerItem item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Fee Due?'),
+        content: Text(
+          'Remove unpaid "${item.feeHeadName} • ${item.periodLabel}" (${formatInr(item.balanceDue)})?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await ref.read(feesRepositoryProvider).deleteStudentFee(item.id);
+      ref.invalidate(dueListProvider);
+      ref.invalidate(feesDashboardStatsProvider);
+      if (_selectedStudent != null) {
+        await _loadLedger(_selectedStudent!.id);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unpaid fee due deleted.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: Theme.of(context).colorScheme.error,
+          content: Text(friendlyFeeError(e)),
+        ),
+      );
+    }
+  }
+
   Future<void> _loadLedger(String studentId) async {
     setState(() {
       _loadingLedger = true;
@@ -355,6 +403,9 @@ class _CollectFeeScreenState extends ConsumerState<CollectFeeScreen> {
                         onChanged: (v) =>
                             setState(() => _checked[unpaid[i].id] = v),
                         onAmountChanged: () => setState(() {}),
+                        onDelete: unpaid[i].paidAmount == 0
+                            ? () => _deleteFeeDue(unpaid[i])
+                            : null,
                       ),
                     ],
                   ],
@@ -490,6 +541,7 @@ class _InstallmentRow extends StatelessWidget {
     required this.dateLabel,
     required this.onChanged,
     required this.onAmountChanged,
+    this.onDelete,
   });
 
   final StudentFeeLedgerItem item;
@@ -500,6 +552,7 @@ class _InstallmentRow extends StatelessWidget {
   final String dateLabel;
   final ValueChanged<bool> onChanged;
   final VoidCallback onAmountChanged;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -538,6 +591,12 @@ class _InstallmentRow extends StatelessWidget {
               ),
               if (item.isOverdue)
                 const StatusChip(status: StatusType.overdue, label: 'Overdue'),
+              if (onDelete != null)
+                IconButton(
+                  tooltip: 'Delete unpaid due',
+                  icon: Icon(Icons.delete_outline, color: cs.error),
+                  onPressed: onDelete,
+                ),
             ],
           ),
           if (checked)

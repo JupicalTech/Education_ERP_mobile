@@ -285,21 +285,24 @@ class _SubjectsViewState extends ConsumerState<SubjectsView> {
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            SegmentedButton<_SubjectsTab>(
-              segments: const [
-                ButtonSegment(
-                  value: _SubjectsTab.subjects,
-                  icon: Icon(Icons.menu_book_outlined, size: 18),
-                  label: Text('Subjects'),
-                ),
-                ButtonSegment(
-                  value: _SubjectsTab.mapping,
-                  icon: Icon(Icons.hub_outlined, size: 18),
-                  label: Text('Teacher Mapping'),
-                ),
-              ],
-              selected: {_tab},
-              onSelectionChanged: (s) => setState(() => _tab = s.first),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 400),
+              child: SegmentedButton<_SubjectsTab>(
+                segments: const [
+                  ButtonSegment(
+                    value: _SubjectsTab.subjects,
+                    icon: Icon(Icons.menu_book_outlined, size: 18),
+                    label: Text('Subjects', softWrap: false),
+                  ),
+                  ButtonSegment(
+                    value: _SubjectsTab.mapping,
+                    icon: Icon(Icons.hub_outlined, size: 18),
+                    label: Text('Teacher Mapping', softWrap: false),
+                  ),
+                ],
+                selected: {_tab},
+                onSelectionChanged: (s) => setState(() => _tab = s.first),
+              ),
             ),
             AppButton(
               label: _tab == _SubjectsTab.subjects

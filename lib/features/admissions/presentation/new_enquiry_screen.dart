@@ -7,7 +7,9 @@ import '../data/admission_model.dart';
 import '../providers/admissions_providers.dart';
 
 class NewEnquiryScreen extends ConsumerStatefulWidget {
-  const NewEnquiryScreen({super.key});
+  const NewEnquiryScreen({super.key, this.editingEnquiry});
+
+  final AdmissionEnquiry? editingEnquiry;
 
   @override
   ConsumerState<NewEnquiryScreen> createState() => _NewEnquiryScreenState();
@@ -23,6 +25,24 @@ class _NewEnquiryScreenState extends ConsumerState<NewEnquiryScreen> {
   String _applyingClass = 'Class 6';
   bool _docsAttached = false;
 
+  bool get _isEditing => widget.editingEnquiry != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final editing = widget.editingEnquiry;
+    if (editing != null) {
+      _studentCtrl.text = editing.studentName;
+      _guardianCtrl.text = editing.guardianName;
+      _phoneCtrl.text = editing.guardianPhone;
+      _prevSchoolCtrl.text =
+          editing.previousSchool == 'Not specified' ? '' : editing.previousSchool;
+      _noteCtrl.text = editing.followUpNote;
+      _applyingClass = editing.applyingForClass;
+      _docsAttached = editing.documentsAttached;
+    }
+  }
+
   @override
   void dispose() {
     _studentCtrl.dispose();
@@ -36,36 +56,64 @@ class _NewEnquiryScreenState extends ConsumerState<NewEnquiryScreen> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
 
-    ref.read(admissionsProvider.notifier).addEnquiry(
-          AdmissionEnquiry(
-            id: 'enq-${DateTime.now().millisecondsSinceEpoch}',
-            studentName: _studentCtrl.text.trim(),
-            applyingForClass: _applyingClass,
-            guardianName: _guardianCtrl.text.trim(),
-            guardianPhone: _phoneCtrl.text.trim(),
-            previousSchool: _prevSchoolCtrl.text.trim().isEmpty
-                ? 'Not specified'
-                : _prevSchoolCtrl.text.trim(),
-            followUpNote: _noteCtrl.text.trim().isEmpty
-                ? 'New enquiry submitted'
-                : _noteCtrl.text.trim(),
-            status: LeadStatus.newLead,
-            dateLabel: 'Just now',
-            documentsAttached: _docsAttached,
-          ),
-        );
+    final prevSchool = _prevSchoolCtrl.text.trim().isEmpty
+        ? 'Not specified'
+        : _prevSchoolCtrl.text.trim();
+    final note = _noteCtrl.text.trim().isEmpty
+        ? 'New enquiry submitted'
+        : _noteCtrl.text.trim();
+
+    if (_isEditing) {
+      ref.read(admissionsProvider.notifier).updateEnquiry(
+            widget.editingEnquiry!.copyWith(
+              studentName: _studentCtrl.text.trim(),
+              applyingForClass: _applyingClass,
+              guardianName: _guardianCtrl.text.trim(),
+              guardianPhone: _phoneCtrl.text.trim(),
+              previousSchool: prevSchool,
+              followUpNote: note,
+              documentsAttached: _docsAttached,
+            ),
+          );
+    } else {
+      ref.read(admissionsProvider.notifier).addEnquiry(
+            AdmissionEnquiry(
+              id: 'enq-${DateTime.now().millisecondsSinceEpoch}',
+              studentName: _studentCtrl.text.trim(),
+              applyingForClass: _applyingClass,
+              guardianName: _guardianCtrl.text.trim(),
+              guardianPhone: _phoneCtrl.text.trim(),
+              previousSchool: prevSchool,
+              followUpNote: note,
+              status: LeadStatus.newLead,
+              dateLabel: 'Just now',
+              documentsAttached: _docsAttached,
+            ),
+          );
+    }
 
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Enquiry added for ${_studentCtrl.text.trim()}'),
+        content: Text(
+          _isEditing
+              ? 'Enquiry updated for ${_studentCtrl.text.trim()}'
+              : 'Enquiry added for ${_studentCtrl.text.trim()}',
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    const classes = ['Class 3', 'Class 6', 'Class 7', 'Class 8', 'Class 9'];
+    final classes = <String>{
+      'Class 3',
+      'Class 6',
+      'Class 7',
+      'Class 8',
+      'Class 9',
+      _applyingClass,
+    }.toList();
 
     return Material(
       color: Theme.of(context).scaffoldBackgroundColor,
@@ -78,7 +126,7 @@ class _NewEnquiryScreenState extends ConsumerState<NewEnquiryScreen> {
                 label: 'Admissions',
                 onTap: () => Navigator.of(context).pop(),
               ),
-              const BreadcrumbItem(label: 'New Enquiry'),
+              BreadcrumbItem(label: _isEditing ? 'Edit Enquiry' : 'New Enquiry'),
             ],
           ),
           Form(
@@ -181,8 +229,8 @@ class _NewEnquiryScreenState extends ConsumerState<NewEnquiryScreen> {
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 AppButton(
-                  label: 'Submit Enquiry',
-                  icon: Icons.send_outlined,
+                  label: _isEditing ? 'Save Changes' : 'Submit Enquiry',
+                  icon: _isEditing ? Icons.check : Icons.send_outlined,
                   fullWidth: true,
                   onPressed: _submit,
                 ),

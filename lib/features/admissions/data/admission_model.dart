@@ -39,17 +39,22 @@ class AdmissionEnquiry {
   final bool documentsAttached;
 
   AdmissionEnquiry copyWith({
+    String? studentName,
+    String? applyingForClass,
+    String? guardianName,
+    String? guardianPhone,
+    String? previousSchool,
     LeadStatus? status,
     String? followUpNote,
     bool? documentsAttached,
   }) {
     return AdmissionEnquiry(
       id: id,
-      studentName: studentName,
-      applyingForClass: applyingForClass,
-      guardianName: guardianName,
-      guardianPhone: guardianPhone,
-      previousSchool: previousSchool,
+      studentName: studentName ?? this.studentName,
+      applyingForClass: applyingForClass ?? this.applyingForClass,
+      guardianName: guardianName ?? this.guardianName,
+      guardianPhone: guardianPhone ?? this.guardianPhone,
+      previousSchool: previousSchool ?? this.previousSchool,
       followUpNote: followUpNote ?? this.followUpNote,
       status: status ?? this.status,
       dateLabel: dateLabel,
