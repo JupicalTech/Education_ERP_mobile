@@ -58,3 +58,15 @@ class SchoolClass {
     );
   }
 }
+
+class SectionInput {
+  const SectionInput({this.id, required this.name});
+
+  final String? id;
+  final String name;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name.trim(),
+      };
+}

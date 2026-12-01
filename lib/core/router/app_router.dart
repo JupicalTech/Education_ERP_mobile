@@ -6,6 +6,7 @@ import '../../features/auth/data/profile.dart';
 import '../../features/auth/data/user_role.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/providers/auth_providers.dart';
+import '../../features/classes/presentation/class_form_screen.dart';
 import '../../features/home/fee_clerk_home.dart';
 import '../../features/home/parent_home.dart';
 import '../../features/home/principal_home.dart';
@@ -80,6 +81,16 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          GoRoute(
+            path: 'classes/new',
+            builder: (context, state) => const ClassFormScreen(),
+          ),
+          GoRoute(
+            path: 'classes/:id/edit',
+            builder: (context, state) => ClassFormScreen(
+              classId: state.pathParameters['id']!,
+            ),
+          ),
         ],
       ),
       GoRoute(
@@ -101,6 +112,16 @@ final routerProvider = Provider<GoRouter>((ref) {
                 ),
               ),
             ],
+          ),
+          GoRoute(
+            path: 'classes/new',
+            builder: (context, state) => const ClassFormScreen(),
+          ),
+          GoRoute(
+            path: 'classes/:id/edit',
+            builder: (context, state) => ClassFormScreen(
+              classId: state.pathParameters['id']!,
+            ),
           ),
         ],
       ),
