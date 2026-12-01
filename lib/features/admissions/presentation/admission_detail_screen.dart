@@ -59,7 +59,8 @@ class _AdmissionDetailScreenState extends ConsumerState<AdmissionDetailScreen> {
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    ref.read(admissionsProvider.notifier).deleteEnquiry(enquiry.id);
+    await ref.read(admissionsProvider.notifier).deleteEnquiry(enquiry.id);
+    if (!context.mounted) return;
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Enquiry for ${enquiry.studentName} deleted.')),
@@ -68,7 +69,14 @@ class _AdmissionDetailScreenState extends ConsumerState<AdmissionDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final enquiries = ref.watch(admissionsProvider);
+    final enquiriesAsync = ref.watch(admissionsProvider);
+    if (enquiriesAsync.isLoading && !enquiriesAsync.hasValue) {
+      return Material(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: const LoadingView(message: 'Loading enquiry...'),
+      );
+    }
+    final enquiries = enquiriesAsync.value ?? const <AdmissionEnquiry>[];
     final enquiry = enquiries.cast<AdmissionEnquiry?>().firstWhere(
       (e) => e?.id == widget.enquiryId,
       orElse: () => null,

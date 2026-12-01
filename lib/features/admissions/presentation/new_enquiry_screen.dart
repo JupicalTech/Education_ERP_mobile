@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../classes/providers/classes_providers.dart';
 import '../data/admission_model.dart';
 import '../providers/admissions_providers.dart';
 
@@ -22,7 +23,7 @@ class _NewEnquiryScreenState extends ConsumerState<NewEnquiryScreen> {
   final _phoneCtrl = TextEditingController();
   final _prevSchoolCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
-  String _applyingClass = 'Class 6';
+  String? _applyingClass;
   bool _docsAttached = false;
 
   bool get _isEditing => widget.editingEnquiry != null;
@@ -53,7 +54,7 @@ class _NewEnquiryScreenState extends ConsumerState<NewEnquiryScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
     final prevSchool = _prevSchoolCtrl.text.trim().isEmpty
@@ -63,11 +64,13 @@ class _NewEnquiryScreenState extends ConsumerState<NewEnquiryScreen> {
         ? 'New enquiry submitted'
         : _noteCtrl.text.trim();
 
+    final selectedClass = _applyingClass ?? '';
+
     if (_isEditing) {
-      ref.read(admissionsProvider.notifier).updateEnquiry(
+      await ref.read(admissionsProvider.notifier).updateEnquiry(
             widget.editingEnquiry!.copyWith(
               studentName: _studentCtrl.text.trim(),
-              applyingForClass: _applyingClass,
+              applyingForClass: selectedClass,
               guardianName: _guardianCtrl.text.trim(),
               guardianPhone: _phoneCtrl.text.trim(),
               previousSchool: prevSchool,
@@ -76,22 +79,18 @@ class _NewEnquiryScreenState extends ConsumerState<NewEnquiryScreen> {
             ),
           );
     } else {
-      ref.read(admissionsProvider.notifier).addEnquiry(
-            AdmissionEnquiry(
-              id: 'enq-${DateTime.now().millisecondsSinceEpoch}',
-              studentName: _studentCtrl.text.trim(),
-              applyingForClass: _applyingClass,
-              guardianName: _guardianCtrl.text.trim(),
-              guardianPhone: _phoneCtrl.text.trim(),
-              previousSchool: prevSchool,
-              followUpNote: note,
-              status: LeadStatus.newLead,
-              dateLabel: 'Just now',
-              documentsAttached: _docsAttached,
-            ),
+      await ref.read(admissionsProvider.notifier).addEnquiry(
+            studentName: _studentCtrl.text.trim(),
+            applyingForClass: selectedClass,
+            guardianName: _guardianCtrl.text.trim(),
+            guardianPhone: _phoneCtrl.text.trim(),
+            previousSchool: prevSchool,
+            followUpNote: note,
+            documentsAttached: _docsAttached,
           );
     }
 
+    if (!mounted) return;
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -106,14 +105,15 @@ class _NewEnquiryScreenState extends ConsumerState<NewEnquiryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final dbClasses = ref.watch(classesProvider).value ?? const [];
     final classes = <String>{
-      'Class 3',
-      'Class 6',
-      'Class 7',
-      'Class 8',
-      'Class 9',
-      _applyingClass,
+      for (final c in dbClasses) c.name,
+      if (_applyingClass != null && _applyingClass!.isNotEmpty) _applyingClass!,
     }.toList();
+
+    if (_applyingClass == null && classes.isNotEmpty) {
+      _applyingClass = classes.first;
+    }
 
     return Material(
       color: Theme.of(context).scaffoldBackgroundColor,
@@ -148,21 +148,15 @@ class _NewEnquiryScreenState extends ConsumerState<NewEnquiryScreen> {
                             (v == null || v.trim().isEmpty) ? 'Required' : null,
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      DropdownButtonFormField<String>(
-                        initialValue: _applyingClass,
-                        decoration: const InputDecoration(
-                          labelText: 'Applying for Class',
-                          prefixIcon: Icon(Icons.class_outlined),
-                        ),
-                        items: classes
-                            .map(
-                              (c) => DropdownMenuItem(value: c, child: Text(c)),
-                            )
-                            .toList(),
+                      _ClassDropdownField(
+                        value: classes.contains(_applyingClass)
+                            ? _applyingClass
+                            : null,
+                        items: classes,
+                        validator: (v) =>
+                            (v == null || v.isEmpty) ? 'Required' : null,
                         onChanged: (val) {
-                          if (val != null) {
-                            setState(() => _applyingClass = val);
-                          }
+                          setState(() => _applyingClass = val);
                         },
                       ),
                       const SizedBox(height: AppSpacing.md),
@@ -239,6 +233,128 @@ class _NewEnquiryScreenState extends ConsumerState<NewEnquiryScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ClassDropdownField extends StatelessWidget {
+  const _ClassDropdownField({
+    required this.value,
+    required this.items,
+    required this.onChanged,
+    this.validator,
+  });
+
+  final String? value;
+  final List<String> items;
+  final ValueChanged<String> onChanged;
+  final FormFieldValidator<String>? validator;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return FormField<String>(
+      initialValue: value,
+      validator: (_) => validator?.call(value),
+      builder: (field) {
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            return MenuAnchor(
+              alignmentOffset: const Offset(0, 6),
+              style: MenuStyle(
+                backgroundColor: WidgetStatePropertyAll(colorScheme.surface),
+                surfaceTintColor: const WidgetStatePropertyAll(
+                  Colors.transparent,
+                ),
+                elevation: const WidgetStatePropertyAll(4),
+                padding: const WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+                ),
+                shape: WidgetStatePropertyAll(
+                  RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: colorScheme.outlineVariant),
+                  ),
+                ),
+                maximumSize: WidgetStatePropertyAll(
+                  Size(constraints.maxWidth, 260),
+                ),
+                minimumSize: WidgetStatePropertyAll(
+                  Size(constraints.maxWidth, 0),
+                ),
+              ),
+              menuChildren: [
+                for (final item in items)
+                  MenuItemButton(
+                    style: MenuItemButton.styleFrom(
+                      backgroundColor: item == value
+                          ? colorScheme.primaryContainer.withValues(alpha: 0.45)
+                          : null,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                    ),
+                    onPressed: () {
+                      field.didChange(item);
+                      onChanged(item);
+                    },
+                    child: SizedBox(
+                      width: constraints.maxWidth - 40,
+                      child: Text(
+                        item,
+                        style: textTheme.bodyLarge?.copyWith(
+                          fontWeight: item == value
+                              ? FontWeight.w600
+                              : FontWeight.normal,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+              builder: (context, controller, child) {
+                final isOpen = controller.isOpen;
+                return InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () {
+                    if (isOpen) {
+                      controller.close();
+                    } else {
+                      controller.open();
+                    }
+                  },
+                  child: InputDecorator(
+                    isFocused: isOpen,
+                    decoration: InputDecoration(
+                      labelText: 'Applying for Class',
+                      prefixIcon: const Icon(Icons.class_outlined),
+                      errorText: field.errorText,
+                      suffixIcon: Icon(
+                        isOpen
+                            ? Icons.keyboard_arrow_up
+                            : Icons.keyboard_arrow_down,
+                      ),
+                    ),
+                    child: Text(
+                      value ?? 'Select a class',
+                      style: value != null
+                          ? textTheme.bodyLarge
+                          : textTheme.bodyLarge?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
     );
   }
 }

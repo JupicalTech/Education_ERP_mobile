@@ -29,20 +29,27 @@ class AdmissionsView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final allEnquiries = ref.watch(admissionsProvider);
+    final enquiriesAsync = ref.watch(admissionsProvider);
     final filtered = ref.watch(filteredAdmissionsProvider);
     final selectedStatus = ref.watch(admissionStatusFilterProvider);
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
 
-    final pendingCount = allEnquiries
-        .where((e) => e.status != LeadStatus.admitted)
-        .length;
-    final admittedCount = allEnquiries
-        .where((e) => e.status == LeadStatus.admitted)
-        .length;
+    return enquiriesAsync.when(
+      loading: () => const LoadingView(message: 'Loading enquiries...'),
+      error: (err, _) => ErrorView(
+        message: 'Could not load enquiries: $err',
+        onRetry: () => ref.invalidate(admissionsProvider),
+      ),
+      data: (allEnquiries) {
+        final pendingCount = allEnquiries
+            .where((e) => e.status != LeadStatus.admitted)
+            .length;
+        final admittedCount = allEnquiries
+            .where((e) => e.status == LeadStatus.admitted)
+            .length;
 
-    return ListView(
+        return ListView(
       padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
         Row(
@@ -165,6 +172,8 @@ class AdmissionsView extends ConsumerWidget {
             ),
           ),
       ],
+    );
+      },
     );
   }
 }

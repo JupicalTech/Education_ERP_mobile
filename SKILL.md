@@ -113,6 +113,9 @@ Adds daily attendance, leave requests, absence notifications, and reporting RPCs
 ### Migration 16: `supabase/migrations/0016_delete_fee_rpcs.sql`
 * Adds `delete_fee_structure(p_academic_year_id, p_class_id)` and `delete_student_fee(p_student_fee_id)` (`super_admin` / `principal` / `fee_clerk`), protecting paid fee records while allowing cleanup of unpaid dues and structures.
 
+### Migration 17: `supabase/migrations/0017_admissions_schema.sql`
+* Adds `lead_status` enum and `admission_enquiries` table with RLS (`super_admin`, `principal`, `fee_clerk`).
+
 ---
 
 ## 4. Row-Level Security (RLS) Blueprint
@@ -184,6 +187,7 @@ lib/
    14. `supabase/migrations/0014_delete_teacher_student_rpcs.sql`
    15. `supabase/migrations/0015_delete_academic_year_rpc.sql`
    16. `supabase/migrations/0016_delete_fee_rpcs.sql`
+   17. `supabase/migrations/0017_admissions_schema.sql`
 2. Deploy the Edge Function: `supabase/functions/create-teacher-account/index.ts` (required for creating teacher Auth accounts).
 3. *(Optional)* Run `supabase/tests/rls_checks.sql`, `supabase/tests/fees_checks.sql`, and `supabase/tests/class_section_checks.sql` in the SQL Editor to verify RLS and RPC access rules across all roles (each runs inside a transaction and rolls back).
 3. **Create your first login user** (no seed/demo data required):
@@ -217,8 +221,8 @@ lib/
   * **Teachers** (`lib/features/teachers/providers/teachers_providers.dart` → `SupabaseTeachersRepository`, including `create_teacher`, `update_teacher`, & `set_teacher_active` RPCs)
   * **Attendance** (`lib/features/attendance/providers/attendance_providers.dart` → `SupabaseAttendanceRepository`: section roll-call, leave requests & approvals, parent/student views, principal reports, and home attendance stats)
   * **Fees** (`lib/features/fees/providers/fees_providers.dart` → `SupabaseFeesRepository`: fee setup, transport routes, fee generation, collection, PDF receipts, due list & reminders, concessions, daily/head-wise reports, school/fine settings, parent/student fee ledger, and Principal/Fee Clerk dashboard stats)
+  * **Admissions** (`lib/features/admissions/providers/admissions_providers.dart` → `SupabaseAdmissionsRepository`: enquiry CRUD, stage updates, follow-up notes)
 * **Still using Stub / Dummy Data**:
-  * **Admissions** (`features/admissions/`)
   * **Home Dashboard (non-attendance/non-fee stats)** (`features/home/`)
   * **Notices**
 
