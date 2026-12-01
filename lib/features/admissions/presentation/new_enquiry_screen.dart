@@ -60,9 +60,7 @@ class _NewEnquiryScreenState extends ConsumerState<NewEnquiryScreen> {
     final prevSchool = _prevSchoolCtrl.text.trim().isEmpty
         ? 'Not specified'
         : _prevSchoolCtrl.text.trim();
-    final note = _noteCtrl.text.trim().isEmpty
-        ? 'New enquiry submitted'
-        : _noteCtrl.text.trim();
+    final note = _noteCtrl.text.trim();
 
     final selectedClass = _applyingClass ?? '';
 
@@ -94,10 +92,21 @@ class _NewEnquiryScreenState extends ConsumerState<NewEnquiryScreen> {
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          _isEditing
-              ? 'Enquiry updated for ${_studentCtrl.text.trim()}'
-              : 'Enquiry added for ${_studentCtrl.text.trim()}',
+        backgroundColor: Colors.green.shade700,
+        behavior: SnackBarBehavior.floating,
+        content: Row(
+          children: [
+            const Icon(Icons.check_circle_outline, color: Colors.white),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                _isEditing
+                    ? 'Enquiry updated for ${_studentCtrl.text.trim()}'
+                    : 'Enquiry added for ${_studentCtrl.text.trim()}',
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -146,7 +146,13 @@ class AdmissionsView extends ConsumerWidget {
                   onTap: () => _openEnquiryRecord(context, item),
                   title: Text(item.studentName, style: textTheme.titleSmall),
                   subtitle: Text(
-                    '${item.applyingForClass} • ${item.guardianName} • ${item.followUpNote}',
+                    [
+                      item.applyingForClass,
+                      item.guardianName,
+                      if (item.followUpNote.trim().isNotEmpty &&
+                          item.followUpNote.trim() != 'New enquiry submitted')
+                        item.followUpNote.trim(),
+                    ].join(' • '),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
