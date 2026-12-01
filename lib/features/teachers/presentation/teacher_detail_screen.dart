@@ -99,6 +99,54 @@ class _TeacherDetailBody extends ConsumerWidget {
     );
   }
 
+  Future<void> _confirmDeleteTeacher(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete ${teacher.fullName}?'),
+        content: const Text(
+          'This will permanently remove the teacher record if no class teacher assignments, subject mappings, attendance, or leave reviews are linked.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await ref.read(teachersProvider.notifier).deleteTeacher(teacher.id);
+      if (!context.mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${teacher.fullName} deleted.')),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: Theme.of(context).colorScheme.error,
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
@@ -205,6 +253,15 @@ class _TeacherDetailBody extends ConsumerWidget {
                         variant: AppButtonVariant.outlined,
                         onPressed: () => _confirmToggleActive(context, ref),
                       ),
+                      if (canViewSalary)
+                        IconButton(
+                          tooltip: 'Delete teacher',
+                          icon: Icon(
+                            Icons.delete_outline,
+                            color: colorScheme.error,
+                          ),
+                          onPressed: () => _confirmDeleteTeacher(context, ref),
+                        ),
                     ],
                   ),
                 ),

@@ -49,7 +49,7 @@ class StudentDetailScreen extends ConsumerWidget {
   }
 }
 
-class _StudentDetailBody extends StatelessWidget {
+class _StudentDetailBody extends ConsumerWidget {
   const _StudentDetailBody({
     required this.student,
     required this.allStudents,
@@ -58,8 +58,56 @@ class _StudentDetailBody extends StatelessWidget {
   final Student student;
   final List<Student> allStudents;
 
+  Future<void> _confirmDeleteStudent(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete ${student.fullName}?'),
+        content: const Text(
+          'This will permanently remove the student record if no attendance, leave, or fee/payment records are linked.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await ref.read(studentsProvider.notifier).deleteStudent(student.id);
+      if (!context.mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${student.fullName} deleted.')),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: Theme.of(context).colorScheme.error,
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
     final details = student.admissionDetails;
@@ -121,6 +169,15 @@ class _StudentDetailBody extends StatelessWidget {
                     ),
                   );
                 },
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              IconButton(
+                tooltip: 'Delete student',
+                icon: Icon(
+                  Icons.delete_outline,
+                  color: colorScheme.error,
+                ),
+                onPressed: () => _confirmDeleteStudent(context, ref),
               ),
             ],
           ),

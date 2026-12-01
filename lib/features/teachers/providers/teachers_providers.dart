@@ -45,6 +45,12 @@ class TeachersNotifier extends AsyncNotifier<List<Teacher>> {
     );
     return updated;
   }
+
+  Future<void> deleteTeacher(String teacherId) async {
+    await ref.read(teachersRepositoryProvider).deleteTeacher(teacherId);
+    final current = state.value ?? [];
+    state = AsyncData(current.where((t) => t.id != teacherId).toList());
+  }
 }
 
 final teachersProvider =

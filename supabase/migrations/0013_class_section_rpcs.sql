@@ -228,7 +228,13 @@ BEGIN
     IF NULLIF(TRIM(COALESCE(v_elem->>'id', '')), '') IS NOT NULL THEN
       v_sec_id := (v_elem->>'id')::UUID;
       UPDATE public.sections
-      SET name = v_sec_name, updated_at = NOW()
+      SET
+        name = v_sec_name,
+        class_teacher_id = CASE
+          WHEN COALESCE((v_elem->>'clear_class_teacher')::BOOLEAN, FALSE) THEN NULL
+          ELSE class_teacher_id
+        END,
+        updated_at = NOW()
       WHERE id = v_sec_id;
     ELSE
       INSERT INTO public.sections (class_id, name)
@@ -281,9 +287,10 @@ BEGIN
   FROM public.student_enrollments
   WHERE class_id = p_class_id;
 
-  SELECT COUNT(*) INTO v_fee_structures
-  FROM public.fee_structures
-  WHERE class_id = p_class_id;
+  SELECT COUNT(DISTINCT fs.id) INTO v_fee_structures
+  FROM public.fee_structures fs
+  JOIN public.fee_structure_items fsi ON fsi.fee_structure_id = fs.id
+  WHERE fs.class_id = p_class_id;
 
   SELECT COUNT(*) INTO v_class_teachers
   FROM public.sections

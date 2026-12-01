@@ -72,7 +72,9 @@ class _ClassFormScreenState extends ConsumerState<ClassFormScreen> {
   }
 
   void _navigateBack() {
-    if (context.canPop()) {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else if (context.canPop()) {
       context.pop();
     } else {
       final homeRoute = ref.read(currentProfileProvider).value?.role.homeRoute ??
@@ -129,16 +131,9 @@ class _ClassFormScreenState extends ConsumerState<ClassFormScreen> {
         .map((c) => c.name.trim().toLowerCase())
         .toSet();
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: formState.isSaving ? null : _navigateBack,
-        ),
-        title: Text(formState.isEditMode ? 'Edit Class' : 'Add Class'),
-      ),
-      body: formState.isLoading
+    return Material(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: formState.isLoading
           ? const LoadingView(message: 'Loading class details...')
           : formState.loadError != null
               ? ErrorView(
@@ -147,14 +142,25 @@ class _ClassFormScreenState extends ConsumerState<ClassFormScreen> {
                       .read(classFormProvider.notifier)
                       .initialize(widget.classId),
                 )
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 680),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
+              : ListView(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  children: [
+                    BreadcrumbBar(
+                      items: [
+                        BreadcrumbItem(
+                          label: 'Classes',
+                          onTap: formState.isSaving ? null : _navigateBack,
+                        ),
+                        BreadcrumbItem(
+                          label: formState.isEditMode
+                              ? 'Edit Class'
+                              : 'Add Class',
+                        ),
+                      ],
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                           if (formState.saveError != null) ...[
                             Container(
                               padding: const EdgeInsets.all(AppSpacing.md),
@@ -398,14 +404,33 @@ class _ClassFormScreenState extends ConsumerState<ClassFormScreen> {
                                                     Icons.meeting_room_outlined,
                                                   ),
                                                   suffix: sec.classTeacherId !=
-                                                          null
-                                                      ? Text(
-                                                          'Teacher assigned',
-                                                          style: textTheme
-                                                              .labelSmall
-                                                              ?.copyWith(
-                                                            color: colorScheme
-                                                                .primary,
+                                                              null &&
+                                                          !sec.clearClassTeacher
+                                                      ? TextButton(
+                                                          style: TextButton
+                                                              .styleFrom(
+                                                            visualDensity:
+                                                                VisualDensity
+                                                                    .compact,
+                                                            padding:
+                                                                const EdgeInsets
+                                                                    .symmetric(
+                                                              horizontal: 8,
+                                                            ),
+                                                          ),
+                                                          onPressed: formState
+                                                                  .isSaving
+                                                              ? null
+                                                              : () => ref
+                                                                  .read(
+                                                                    classFormProvider
+                                                                        .notifier,
+                                                                  )
+                                                                  .unassignSectionTeacher(
+                                                                    sec.localKey,
+                                                                  ),
+                                                          child: const Text(
+                                                            'Unassign teacher',
                                                           ),
                                                         )
                                                       : null,
@@ -474,9 +499,8 @@ class _ClassFormScreenState extends ConsumerState<ClassFormScreen> {
                           ),
                         ],
                       ),
-                    ),
+                    ],
                   ),
-                ),
     );
   }
 }

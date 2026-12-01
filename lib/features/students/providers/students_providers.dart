@@ -48,6 +48,12 @@ class StudentsNotifier extends AsyncNotifier<List<Student>> {
     );
     return updated;
   }
+
+  Future<void> deleteStudent(String studentId) async {
+    await ref.read(studentsRepositoryProvider).deleteStudent(studentId);
+    final current = state.value ?? [];
+    state = AsyncData(current.where((s) => s.id != studentId).toList());
+  }
 }
 
 final studentsProvider = AsyncNotifierProvider<StudentsNotifier, List<Student>>(

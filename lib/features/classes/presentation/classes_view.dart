@@ -1,32 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
-import '../../auth/data/user_role.dart';
-import '../../auth/providers/auth_providers.dart';
 import '../data/class_model.dart';
 import '../providers/classes_providers.dart';
+import 'class_form_screen.dart';
 
 class ClassesView extends ConsumerWidget {
   const ClassesView({super.key});
 
-  String _homeRoute(WidgetRef ref) {
-    return ref.read(currentProfileProvider).value?.role.homeRoute ??
-        UserRole.principal.homeRoute;
+  void _openCreateClass(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const ClassFormScreen(),
+      ),
+    );
   }
 
-  void _openCreateClass(BuildContext context, WidgetRef ref) {
-    context.push('${_homeRoute(ref)}/classes/new');
-  }
-
-  void _openEditClass(
-    BuildContext context,
-    WidgetRef ref,
-    SchoolClass schoolClass,
-  ) {
-    context.push('${_homeRoute(ref)}/classes/${schoolClass.id}/edit');
+  void _openEditClass(BuildContext context, SchoolClass schoolClass) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ClassFormScreen(classId: schoolClass.id),
+      ),
+    );
   }
 
   Future<void> _confirmDeleteClass(
@@ -113,7 +110,7 @@ class ClassesView extends ConsumerWidget {
                 AppButton(
                   label: 'Add Classes',
                   icon: Icons.add,
-                  onPressed: () => _openCreateClass(context, ref),
+                  onPressed: () => _openCreateClass(context),
                 ),
               ],
             ),
@@ -124,14 +121,14 @@ class ClassesView extends ConsumerWidget {
                 title: 'No classes yet',
                 subtitle: 'Add your first class and sections to get started.',
                 actionLabel: 'Add Classes',
-                onAction: () => _openCreateClass(context, ref),
+                onAction: () => _openCreateClass(context),
               )
             else
               ...classes.map(
                 (schoolClass) => Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.md),
                   child: AppCard(
-                    onTap: () => _openEditClass(context, ref, schoolClass),
+                    onTap: () => _openEditClass(context, schoolClass),
                     padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,7 +155,7 @@ class ClassesView extends ConsumerWidget {
                               tooltip: 'Edit class',
                               icon: const Icon(Icons.edit_outlined),
                               onPressed: () =>
-                                  _openEditClass(context, ref, schoolClass),
+                                  _openEditClass(context, schoolClass),
                             ),
                             IconButton(
                               tooltip: 'Delete class',

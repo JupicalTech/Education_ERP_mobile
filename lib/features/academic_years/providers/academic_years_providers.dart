@@ -46,6 +46,12 @@ class AcademicYearsNotifier extends AsyncNotifier<List<AcademicYear>> {
     );
     ref.invalidate(subjectMappingsProvider);
   }
+
+  Future<void> deleteAcademicYear(String id) async {
+    await ref.read(academicYearsRepositoryProvider).deleteAcademicYear(id);
+    final current = state.value ?? const [];
+    state = AsyncData(current.where((y) => y.id != id).toList());
+  }
 }
 
 final academicYearsProvider =

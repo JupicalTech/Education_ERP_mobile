@@ -12,6 +12,7 @@ abstract interface class StudentsRepository {
     String studentId,
     StudentAdmissionPayload payload,
   );
+  Future<void> deleteStudent(String studentId);
 }
 
 class StubStudentsRepository implements StudentsRepository {
@@ -162,6 +163,12 @@ class StubStudentsRepository implements StudentsRepository {
     }
     return updated;
   }
+
+  @override
+  Future<void> deleteStudent(String studentId) async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    _students.removeWhere((s) => s.id == studentId);
+  }
 }
 
 /// Production implementation backed by Supabase RPC & tables.
@@ -276,5 +283,17 @@ class SupabaseStudentsRepository implements StudentsRepository {
       feeStatus: StatusType.pending,
       admissionDetails: payload,
     );
+  }
+
+  @override
+  Future<void> deleteStudent(String studentId) async {
+    try {
+      await _client.rpc<void>(
+        'delete_student',
+        params: {'p_student_id': studentId},
+      );
+    } on PostgrestException catch (e) {
+      throw Exception(e.message);
+    }
   }
 }

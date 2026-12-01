@@ -60,13 +60,19 @@ class SchoolClass {
 }
 
 class SectionInput {
-  const SectionInput({this.id, required this.name});
+  const SectionInput({
+    this.id,
+    required this.name,
+    this.clearClassTeacher = false,
+  });
 
   final String? id;
   final String name;
+  final bool clearClassTeacher;
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name.trim(),
+        if (clearClassTeacher) 'clear_class_teacher': true,
       };
 }

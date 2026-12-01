@@ -12,6 +12,7 @@ abstract interface class AcademicYearsRepository {
     required bool isCurrent,
   });
   Future<void> setCurrentAcademicYear(String id);
+  Future<void> deleteAcademicYear(String id);
 }
 
 class SupabaseAcademicYearsRepository implements AcademicYearsRepository {
@@ -63,5 +64,17 @@ class SupabaseAcademicYearsRepository implements AcademicYearsRepository {
       'set_current_academic_year',
       params: {'p_academic_year_id': id},
     );
+  }
+
+  @override
+  Future<void> deleteAcademicYear(String id) async {
+    try {
+      await _client.rpc<void>(
+        'delete_academic_year',
+        params: {'p_academic_year_id': id},
+      );
+    } on PostgrestException catch (e) {
+      throw Exception(e.message);
+    }
   }
 }

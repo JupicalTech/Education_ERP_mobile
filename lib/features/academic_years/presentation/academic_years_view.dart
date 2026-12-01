@@ -27,6 +27,54 @@ class AcademicYearsView extends ConsumerWidget {
     return '${d.day} ${months[d.month - 1]} ${d.year}';
   }
 
+  Future<void> _confirmDeleteYear(
+    BuildContext context,
+    WidgetRef ref,
+    AcademicYear year,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Delete ${year.name}?'),
+        content: const Text(
+          'This will permanently remove the academic year if no enrollments, subject mappings, attendance, or fee records exist.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await ref.read(academicYearsProvider.notifier).deleteAcademicYear(year.id);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${year.name} deleted.')),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: Theme.of(context).colorScheme.error,
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
+  }
+
   Future<void> _showYearDialog(
     BuildContext context,
     WidgetRef ref, {
@@ -278,6 +326,15 @@ class AcademicYearsView extends ConsumerWidget {
                               ref,
                               existing: year,
                             ),
+                          ),
+                          IconButton(
+                            tooltip: 'Delete',
+                            icon: Icon(
+                              Icons.delete_outline,
+                              color: colorScheme.error,
+                            ),
+                            onPressed: () =>
+                                _confirmDeleteYear(context, ref, year),
                           ),
                         ],
                       ),

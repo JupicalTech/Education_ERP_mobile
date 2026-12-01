@@ -7,6 +7,7 @@ abstract interface class TeachersRepository {
   Future<Teacher> createTeacher(Teacher draft);
   Future<Teacher> updateTeacher(String teacherId, Teacher updated);
   Future<Teacher> setTeacherActive(String teacherId, bool isActive);
+  Future<void> deleteTeacher(String teacherId);
 }
 
 class StubTeachersRepository implements TeachersRepository {
@@ -309,6 +310,12 @@ class StubTeachersRepository implements TeachersRepository {
     _teachers[index] = next;
     return next;
   }
+
+  @override
+  Future<void> deleteTeacher(String teacherId) async {
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    _teachers.removeWhere((t) => t.id == teacherId);
+  }
 }
 
 class SupabaseTeachersRepository implements TeachersRepository {
@@ -444,5 +451,17 @@ class SupabaseTeachersRepository implements TeachersRepository {
       params: {'p_teacher_id': teacherId, 'p_is_active': isActive},
     );
     return _fetchOne(teacherId);
+  }
+
+  @override
+  Future<void> deleteTeacher(String teacherId) async {
+    try {
+      await _client.rpc<void>(
+        'delete_teacher',
+        params: {'p_teacher_id': teacherId},
+      );
+    } on PostgrestException catch (e) {
+      throw Exception(e.message);
+    }
   }
 }

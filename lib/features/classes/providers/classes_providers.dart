@@ -50,19 +50,22 @@ class SectionDraft {
     this.id,
     required this.name,
     this.classTeacherId,
+    this.clearClassTeacher = false,
   });
 
   final String localKey;
   final String? id;
   final String name;
   final String? classTeacherId;
+  final bool clearClassTeacher;
 
-  SectionDraft copyWith({String? name}) {
+  SectionDraft copyWith({String? name, bool? clearClassTeacher}) {
     return SectionDraft(
       localKey: localKey,
       id: id,
       name: name ?? this.name,
       classTeacherId: classTeacherId,
+      clearClassTeacher: clearClassTeacher ?? this.clearClassTeacher,
     );
   }
 }
@@ -254,6 +257,16 @@ class ClassFormNotifier extends Notifier<ClassFormState> {
     );
   }
 
+  void unassignSectionTeacher(String localKey) {
+    state = state.copyWith(
+      sections: [
+        for (final s in state.sections)
+          if (s.localKey == localKey) s.copyWith(clearClassTeacher: true) else s,
+      ],
+      clearSaveError: true,
+    );
+  }
+
   void removeSection(String localKey) {
     state = state.copyWith(
       sections: state.sections.where((s) => s.localKey != localKey).toList(),
@@ -300,7 +313,13 @@ class ClassFormNotifier extends Notifier<ClassFormState> {
         );
         return false;
       }
-      sectionInputs.add(SectionInput(id: sec.id, name: trimmedSec));
+      sectionInputs.add(
+        SectionInput(
+          id: sec.id,
+          name: trimmedSec,
+          clearClassTeacher: sec.clearClassTeacher,
+        ),
+      );
     }
 
     state = state.copyWith(isSaving: true, clearSaveError: true);
