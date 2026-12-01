@@ -39,6 +39,17 @@ abstract class FeesRepository {
     required int displayOrder,
   });
 
+  Future<List<ConcessionTypeModel>> fetchConcessionTypes({
+    bool activeOnly = false,
+  });
+  Future<void> saveConcessionType({
+    String? id,
+    required String name,
+    required bool isRte,
+    required bool isActive,
+    required int displayOrder,
+  });
+
   Future<List<TransportRoute>> fetchTransportRoutes({bool activeOnly = false});
   Future<void> saveTransportRoute({
     String? id,
@@ -102,7 +113,8 @@ abstract class FeesRepository {
   Future<void> requestConcession({
     required String studentId,
     required String academicYearId,
-    required ConcessionType type,
+    ConcessionType type = ConcessionType.other,
+    String? concessionTypeId,
     required ConcessionValueType valueType,
     required double value,
     String? feeHeadId,
@@ -187,6 +199,42 @@ class SupabaseFeesRepository implements FeesRepository {
       await _client.from('fee_heads').insert(payload);
     } else {
       await _client.from('fee_heads').update(payload).eq('id', id);
+    }
+  }
+
+  @override
+  Future<List<ConcessionTypeModel>> fetchConcessionTypes({
+    bool activeOnly = false,
+  }) async {
+    var query = _client.from('concession_types').select();
+    if (activeOnly) {
+      query = query.eq('is_active', true);
+    }
+    final rows = await query.order('display_order').order('name');
+    return (rows as List)
+        .map((e) => ConcessionTypeModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  @override
+  Future<void> saveConcessionType({
+    String? id,
+    required String name,
+    required bool isRte,
+    required bool isActive,
+    required int displayOrder,
+  }) async {
+    final payload = {
+      'name': name.trim(),
+      'is_rte': isRte,
+      'is_active': isActive,
+      'display_order': displayOrder,
+      'updated_at': DateTime.now().toIso8601String(),
+    };
+    if (id == null) {
+      await _client.from('concession_types').insert(payload);
+    } else {
+      await _client.from('concession_types').update(payload).eq('id', id);
     }
   }
 
@@ -496,7 +544,8 @@ class SupabaseFeesRepository implements FeesRepository {
     ConcessionStatus? status,
   }) async {
     var query = _client.from('concessions').select(
-          '*, students(first_name, last_name, admission_number), fee_heads(name)',
+          '*, students(first_name, last_name, admission_number), '
+          'fee_heads(name), concession_types(name)',
         );
     if (status != null) {
       query = query.eq('status', status.dbValue);
@@ -511,7 +560,8 @@ class SupabaseFeesRepository implements FeesRepository {
   Future<void> requestConcession({
     required String studentId,
     required String academicYearId,
-    required ConcessionType type,
+    ConcessionType type = ConcessionType.other,
+    String? concessionTypeId,
     required ConcessionValueType valueType,
     required double value,
     String? feeHeadId,
@@ -523,6 +573,7 @@ class SupabaseFeesRepository implements FeesRepository {
         'p_student_id': studentId,
         'p_academic_year_id': academicYearId,
         'p_concession_type': type.dbValue,
+        'p_concession_type_id': concessionTypeId,
         'p_value_type': valueType.dbValue,
         'p_value': value,
         'p_fee_head_id': feeHeadId,

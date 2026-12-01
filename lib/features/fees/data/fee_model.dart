@@ -205,6 +205,31 @@ class FeeHead {
       );
 }
 
+class ConcessionTypeModel {
+  const ConcessionTypeModel({
+    required this.id,
+    required this.name,
+    required this.isRte,
+    required this.isActive,
+    required this.displayOrder,
+  });
+
+  final String id;
+  final String name;
+  final bool isRte;
+  final bool isActive;
+  final int displayOrder;
+
+  factory ConcessionTypeModel.fromJson(Map<String, dynamic> json) =>
+      ConcessionTypeModel(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        isRte: (json['is_rte'] as bool?) ?? false,
+        isActive: (json['is_active'] as bool?) ?? true,
+        displayOrder: (json['display_order'] as num?)?.toInt() ?? 0,
+      );
+}
+
 class FeeStructureItem {
   const FeeStructureItem({
     this.id,
@@ -566,6 +591,8 @@ class ConcessionItem {
     required this.admissionNumber,
     required this.academicYearId,
     required this.concessionType,
+    this.concessionTypeId,
+    this.concessionTypeName,
     required this.valueType,
     required this.value,
     this.feeHeadId,
@@ -581,6 +608,8 @@ class ConcessionItem {
   final String admissionNumber;
   final String academicYearId;
   final ConcessionType concessionType;
+  final String? concessionTypeId;
+  final String? concessionTypeName;
   final ConcessionValueType valueType;
   final double value;
   final String? feeHeadId;
@@ -589,9 +618,12 @@ class ConcessionItem {
   final ConcessionStatus status;
   final DateTime createdAt;
 
+  String get displayTypeName => concessionTypeName ?? concessionType.label;
+
   factory ConcessionItem.fromJson(Map<String, dynamic> json) {
     final st = json['students'] as Map<String, dynamic>?;
     final fh = json['fee_heads'] as Map<String, dynamic>?;
+    final ct = json['concession_types'] as Map<String, dynamic>?;
     final fullName = st == null
         ? ''
         : '${st['first_name'] ?? ''} ${st['last_name'] ?? ''}'.trim();
@@ -602,6 +634,8 @@ class ConcessionItem {
       admissionNumber: (st?['admission_number'] as String?) ?? '',
       academicYearId: json['academic_year_id'] as String,
       concessionType: ConcessionType.fromDb(json['concession_type'] as String?),
+      concessionTypeId: json['concession_type_id'] as String?,
+      concessionTypeName: ct?['name'] as String?,
       valueType: ConcessionValueType.fromDb(json['value_type'] as String?),
       value: _toDouble(json['value']),
       feeHeadId: json['fee_head_id'] as String?,

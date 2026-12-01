@@ -20,6 +20,11 @@ final feeHeadsProvider = FutureProvider<List<FeeHead>>((ref) {
   return ref.watch(feesRepositoryProvider).fetchFeeHeads();
 });
 
+final concessionTypesProvider =
+    FutureProvider<List<ConcessionTypeModel>>((ref) {
+  return ref.watch(feesRepositoryProvider).fetchConcessionTypes();
+});
+
 final transportRoutesProvider = FutureProvider<List<TransportRoute>>((ref) {
   return ref.watch(feesRepositoryProvider).fetchTransportRoutes();
 });
