@@ -157,7 +157,10 @@ class _NewEnquiryScreenState extends ConsumerState<NewEnquiryScreen> {
                             (v == null || v.trim().isEmpty) ? 'Required' : null,
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      _ClassDropdownField(
+                      AppDropdownField<String>(
+                        label: 'Applying for Class',
+                        hint: 'Select a class',
+                        prefixIcon: Icons.class_outlined,
                         value: classes.contains(_applyingClass)
                             ? _applyingClass
                             : null,
@@ -242,128 +245,6 @@ class _NewEnquiryScreenState extends ConsumerState<NewEnquiryScreen> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ClassDropdownField extends StatelessWidget {
-  const _ClassDropdownField({
-    required this.value,
-    required this.items,
-    required this.onChanged,
-    this.validator,
-  });
-
-  final String? value;
-  final List<String> items;
-  final ValueChanged<String> onChanged;
-  final FormFieldValidator<String>? validator;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return FormField<String>(
-      initialValue: value,
-      validator: (_) => validator?.call(value),
-      builder: (field) {
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            return MenuAnchor(
-              alignmentOffset: const Offset(0, 6),
-              style: MenuStyle(
-                backgroundColor: WidgetStatePropertyAll(colorScheme.surface),
-                surfaceTintColor: const WidgetStatePropertyAll(
-                  Colors.transparent,
-                ),
-                elevation: const WidgetStatePropertyAll(4),
-                padding: const WidgetStatePropertyAll(
-                  EdgeInsets.symmetric(vertical: 6, horizontal: 6),
-                ),
-                shape: WidgetStatePropertyAll(
-                  RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(color: colorScheme.outlineVariant),
-                  ),
-                ),
-                maximumSize: WidgetStatePropertyAll(
-                  Size(constraints.maxWidth, 260),
-                ),
-                minimumSize: WidgetStatePropertyAll(
-                  Size(constraints.maxWidth, 0),
-                ),
-              ),
-              menuChildren: [
-                for (final item in items)
-                  MenuItemButton(
-                    style: MenuItemButton.styleFrom(
-                      backgroundColor: item == value
-                          ? colorScheme.primaryContainer.withValues(alpha: 0.45)
-                          : null,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
-                      ),
-                    ),
-                    onPressed: () {
-                      field.didChange(item);
-                      onChanged(item);
-                    },
-                    child: SizedBox(
-                      width: constraints.maxWidth - 40,
-                      child: Text(
-                        item,
-                        style: textTheme.bodyLarge?.copyWith(
-                          fontWeight: item == value
-                              ? FontWeight.w600
-                              : FontWeight.normal,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-              builder: (context, controller, child) {
-                final isOpen = controller.isOpen;
-                return InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () {
-                    if (isOpen) {
-                      controller.close();
-                    } else {
-                      controller.open();
-                    }
-                  },
-                  child: InputDecorator(
-                    isFocused: isOpen,
-                    decoration: InputDecoration(
-                      labelText: 'Applying for Class',
-                      prefixIcon: const Icon(Icons.class_outlined),
-                      errorText: field.errorText,
-                      suffixIcon: Icon(
-                        isOpen
-                            ? Icons.keyboard_arrow_up
-                            : Icons.keyboard_arrow_down,
-                      ),
-                    ),
-                    child: Text(
-                      value ?? 'Select a class',
-                      style: value != null
-                          ? textTheme.bodyLarge
-                          : textTheme.bodyLarge?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                    ),
-                  ),
-                );
-              },
-            );
-          },
-        );
-      },
     );
   }
 }

@@ -1,5 +1,6 @@
 export 'app_button.dart';
 export 'app_card.dart';
+export 'app_dropdown_field.dart';
 export 'app_text_field.dart';
 export 'breadcrumb_bar.dart';
 export 'empty_state.dart';

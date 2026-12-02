@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../classes/data/class_model.dart';
+import '../../classes/providers/classes_providers.dart';
 import '../data/student_admission_model.dart';
 import '../data/student_model.dart';
 import '../providers/students_providers.dart';
@@ -49,20 +52,6 @@ class _StudentAdmissionScreenState
     'Review & Submit',
   ];
 
-  static const _classes = [
-    'Class 1',
-    'Class 2',
-    'Class 3',
-    'Class 4',
-    'Class 5',
-    'Class 6',
-    'Class 7',
-    'Class 8',
-    'Class 9',
-    'Class 10',
-  ];
-
-  static const _sections = ['A', 'B', 'C', 'D'];
   static const _genders = ['Male', 'Female', 'Other'];
   static const _bloodGroups = [
     'A+',
@@ -102,13 +91,26 @@ class _StudentAdmissionScreenState
     final saved = await ref.read(studentAdmissionProvider.notifier).submit();
     if (!mounted) return;
     if (saved != null) {
+      final messenger = ScaffoldMessenger.of(context);
+      final successColor = context.semanticColors.success;
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
-          content: Text(
-            isEditing
-                ? 'Updated ${saved.fullName} (${saved.admissionNo})'
-                : 'Admitted ${saved.fullName} (${saved.admissionNo})',
+          backgroundColor: successColor,
+          behavior: SnackBarBehavior.floating,
+          content: Row(
+            children: [
+              const Icon(Icons.check_circle_outline, color: Colors.white),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  isEditing
+                      ? 'Updated ${saved.fullName} (${saved.admissionNo})'
+                      : 'Admitted ${saved.fullName} (${saved.admissionNo})',
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -486,25 +488,21 @@ class _StudentAdmissionScreenState
               onPicked: (date) =>
                   notifier.updatePayload((p) => p.copyWith(dateOfBirth: date)),
             ),
-            DropdownButtonFormField<String>(
-              initialValue: _genders.contains(payload.gender)
-                  ? payload.gender
-                  : null,
-              decoration: const InputDecoration(labelText: 'Gender'),
-              items: _genders
-                  .map((g) => DropdownMenuItem(value: g, child: Text(g)))
-                  .toList(),
+            AppDropdownField<String>(
+              label: 'Gender',
+              prefixIcon: Icons.wc_outlined,
+              value: _genders.contains(payload.gender) ? payload.gender : null,
+              items: _genders,
               onChanged: (v) =>
                   notifier.updatePayload((p) => p.copyWith(gender: v)),
             ),
-            DropdownButtonFormField<String>(
-              initialValue: _bloodGroups.contains(payload.bloodGroup)
+            AppDropdownField<String>(
+              label: 'Blood Group',
+              prefixIcon: Icons.bloodtype_outlined,
+              value: _bloodGroups.contains(payload.bloodGroup)
                   ? payload.bloodGroup
                   : null,
-              decoration: const InputDecoration(labelText: 'Blood Group'),
-              items: _bloodGroups
-                  .map((b) => DropdownMenuItem(value: b, child: Text(b)))
-                  .toList(),
+              items: _bloodGroups,
               onChanged: (v) =>
                   notifier.updatePayload((p) => p.copyWith(bloodGroup: v)),
             ),
@@ -526,15 +524,12 @@ class _StudentAdmissionScreenState
               onChanged: (v) =>
                   notifier.updatePayload((p) => p.copyWith(motherTongue: v)),
             ),
-            DropdownButtonFormField<StudentCategory>(
-              initialValue: payload.category,
-              decoration:
-                  const InputDecoration(labelText: 'Category (Optional)'),
-              items: StudentCategory.values
-                  .map(
-                    (c) => DropdownMenuItem(value: c, child: Text(c.label)),
-                  )
-                  .toList(),
+            AppDropdownField<StudentCategory>(
+              label: 'Category (Optional)',
+              prefixIcon: Icons.category_outlined,
+              value: payload.category,
+              items: StudentCategory.values,
+              itemLabel: (c) => c.label,
               onChanged: (v) =>
                   notifier.updatePayload((p) => p.copyWith(category: v)),
             ),
@@ -559,6 +554,22 @@ class _StudentAdmissionScreenState
     StudentAdmissionPayload payload,
     StudentAdmissionNotifier notifier,
   ) {
+    final dbClasses =
+        ref.watch(classesProvider).value ?? const <SchoolClass>[];
+    final classOptions = <String>{
+      for (final c in dbClasses) c.name,
+      if (payload.className?.trim().isNotEmpty ?? false) payload.className!,
+    }.toList();
+    final selectedClass = dbClasses.cast<SchoolClass?>().firstWhere(
+          (c) => c?.name == payload.className,
+          orElse: () => null,
+        );
+    final sectionOptions = <String>{
+      if (selectedClass != null)
+        for (final s in selectedClass.sections) s.name,
+      if (payload.sectionName?.trim().isNotEmpty ?? false) payload.sectionName!,
+    }.toList();
+
     return FormFieldGrid(
       children: [
         TextFormField(
@@ -581,44 +592,54 @@ class _StudentAdmissionScreenState
           onChanged: (v) =>
               notifier.updatePayload((p) => p.copyWith(grNumber: v)),
         ),
-        DropdownButtonFormField<String>(
-          initialValue: payload.academicYear.trim().isNotEmpty
+        AppDropdownField<String>(
+          label: 'Academic Year',
+          prefixIcon: Icons.calendar_month_outlined,
+          value: payload.academicYear.trim().isNotEmpty
               ? payload.academicYear
               : null,
-          decoration: const InputDecoration(labelText: 'Academic Year'),
           items: {
             ..._academicYears,
             if (payload.academicYear.trim().isNotEmpty) payload.academicYear,
-          }.map((y) => DropdownMenuItem(value: y, child: Text(y))).toList(),
-          onChanged: (v) {
-            if (v != null) {
-              notifier.updatePayload((p) => p.copyWith(academicYear: v));
-            }
-          },
+          }.toList(),
+          onChanged: (v) =>
+              notifier.updatePayload((p) => p.copyWith(academicYear: v)),
         ),
-        DropdownButtonFormField<String>(
-          initialValue: (payload.className?.trim().isNotEmpty ?? false)
+        AppDropdownField<String>(
+          label: 'Class',
+          prefixIcon: Icons.class_outlined,
+          value: (payload.className?.trim().isNotEmpty ?? false)
               ? payload.className
               : null,
-          decoration: const InputDecoration(labelText: 'Class'),
-          items: {
-            ..._classes,
-            if (payload.className?.trim().isNotEmpty ?? false)
-              payload.className!,
-          }.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-          onChanged: (v) =>
-              notifier.updatePayload((p) => p.copyWith(className: v)),
+          items: classOptions,
+          enabled: classOptions.isNotEmpty,
+          onChanged: (v) {
+            final nextClass = dbClasses.cast<SchoolClass?>().firstWhere(
+                  (c) => c?.name == v,
+                  orElse: () => null,
+                );
+            final keepsSection = payload.sectionName != null &&
+                (nextClass?.sections.any((s) => s.name == payload.sectionName) ??
+                    false);
+            notifier.updatePayload(
+              (p) => p.copyWith(
+                className: v,
+                clearSection: !keepsSection,
+              ),
+            );
+          },
         ),
-        DropdownButtonFormField<String>(
-          initialValue: (payload.sectionName?.trim().isNotEmpty ?? false)
+        AppDropdownField<String>(
+          label: 'Section',
+          prefixIcon: Icons.grid_view_outlined,
+          hint: (payload.className?.trim().isEmpty ?? true)
+              ? 'Select a class first'
+              : null,
+          value: (payload.sectionName?.trim().isNotEmpty ?? false)
               ? payload.sectionName
               : null,
-          decoration: const InputDecoration(labelText: 'Section'),
-          items: {
-            ..._sections,
-            if (payload.sectionName?.trim().isNotEmpty ?? false)
-              payload.sectionName!,
-          }.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+          items: sectionOptions,
+          enabled: sectionOptions.isNotEmpty,
           onChanged: (v) =>
               notifier.updatePayload((p) => p.copyWith(sectionName: v)),
         ),
@@ -629,29 +650,23 @@ class _StudentAdmissionScreenState
           onChanged: (v) =>
               notifier.updatePayload((p) => p.copyWith(rollNumber: v)),
         ),
-        DropdownButtonFormField<AdmissionType>(
-          initialValue: payload.admissionType,
-          decoration: const InputDecoration(labelText: 'Admission Type'),
-          items: AdmissionType.values
-              .map((t) => DropdownMenuItem(value: t, child: Text(t.label)))
-              .toList(),
-          onChanged: (v) {
-            if (v != null) {
-              notifier.updatePayload((p) => p.copyWith(admissionType: v));
-            }
-          },
+        AppDropdownField<AdmissionType>(
+          label: 'Admission Type',
+          prefixIcon: Icons.how_to_reg_outlined,
+          value: payload.admissionType,
+          items: AdmissionType.values,
+          itemLabel: (t) => t.label,
+          onChanged: (v) =>
+              notifier.updatePayload((p) => p.copyWith(admissionType: v)),
         ),
-        DropdownButtonFormField<StudentType>(
-          initialValue: payload.studentType,
-          decoration: const InputDecoration(labelText: 'Student Type'),
-          items: StudentType.values
-              .map((t) => DropdownMenuItem(value: t, child: Text(t.label)))
-              .toList(),
-          onChanged: (v) {
-            if (v != null) {
-              notifier.updatePayload((p) => p.copyWith(studentType: v));
-            }
-          },
+        AppDropdownField<StudentType>(
+          label: 'Student Type',
+          prefixIcon: Icons.person_pin_outlined,
+          value: payload.studentType,
+          items: StudentType.values,
+          itemLabel: (t) => t.label,
+          onChanged: (v) =>
+              notifier.updatePayload((p) => p.copyWith(studentType: v)),
         ),
         TextFormField(
           initialValue: payload.mediumOfInstruction,
@@ -912,25 +927,16 @@ class _StudentAdmissionScreenState
                         (s) => s.copyWith(schoolName: v),
                       ),
                     ),
-                    DropdownButtonFormField<SchoolBoard>(
-                      initialValue: payload.previousSchools[i].board,
-                      decoration: const InputDecoration(labelText: 'Board'),
-                      items: SchoolBoard.values
-                          .map(
-                            (b) => DropdownMenuItem(
-                              value: b,
-                              child: Text(b.label),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) {
-                          notifier.updatePreviousSchool(
-                            i,
-                            (s) => s.copyWith(board: v),
-                          );
-                        }
-                      },
+                    AppDropdownField<SchoolBoard>(
+                      label: 'Board',
+                      prefixIcon: Icons.account_balance_outlined,
+                      value: payload.previousSchools[i].board,
+                      items: SchoolBoard.values,
+                      itemLabel: (b) => b.label,
+                      onChanged: (v) => notifier.updatePreviousSchool(
+                        i,
+                        (s) => s.copyWith(board: v),
+                      ),
                     ),
                     TextFormField(
                       initialValue:
